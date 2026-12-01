@@ -58,6 +58,7 @@ export class GitHubService {
     const url = `${GITHUB_API_BASE}${path}`;
     const res = await this.fetchImpl(url, {
       headers: this.buildHeaders(cacheKey),
+      signal: typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(10000) : undefined,
     });
 
     const limit = res.headers.get('x-ratelimit-limit');

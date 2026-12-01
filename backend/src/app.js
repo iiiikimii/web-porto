@@ -236,5 +236,15 @@ export function createApp({
     });
   }
 
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found' });
+  });
+
+  app.use((err, _req, res, _next) => {
+    const status = err?.status || err?.statusCode || 500;
+    const message = status === 400 ? 'Invalid JSON request payload' : err?.message || 'Internal server error';
+    res.status(status).json({ error: message });
+  });
+
   return app;
 }

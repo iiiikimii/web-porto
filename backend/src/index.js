@@ -44,10 +44,28 @@ const server = app.listen(PORT, () => {
   githubService.startPolling();
 });
 
-function shutdown() {
+server.on('error', (err) => {
   githubService.stopPolling();
   sseBroker.stop();
+  if (err.code === 'EADDRINUSE') {
+    console.error(
+      `[backend] Port ${PORT} is already in use. Stop the existing process using port ${PORT} or set a different PORT in .env (e.g. PORT=5001).`,
+    );
+  } else {
+    console.error(`[backend] Server error: ${err.message}`);
+  }
+  process.exit(1);
+});
+
+let shuttingDown = false;
+function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  githubService.stopPolling();
+  sseBroker.stop();
+  server.closeAllConnections?.();
   server.close(() => process.exit(0));
+  setTimeout(() => process.exit(0), 1000).unref?.();
 }
 
 process.on('SIGINT', shutdown);

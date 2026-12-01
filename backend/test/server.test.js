@@ -197,6 +197,22 @@ test('API endpoints serve enriched GitHub repos, handle webhooks, and validate c
       }),
     });
     assert.equal(validContact.status, 201);
+
+    // Unknown /api route returns JSON 404
+    const notFoundApi = await fetch(`${base}/api/unknown-route`);
+    assert.equal(notFoundApi.status, 404);
+    const notFoundJson = await notFoundApi.json();
+    assert.equal(notFoundJson.error, 'API endpoint not found');
+
+    // Malformed JSON returns clean 400 JSON error
+    const badJson = await fetch(`${base}/api/contact`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{invalid-json',
+    });
+    assert.equal(badJson.status, 400);
+    const badJsonBody = await badJson.json();
+    assert.equal(badJsonBody.error, 'Invalid JSON request payload');
   } finally {
     sseBroker.stop();
     await new Promise((resolve) => server.close(resolve));
