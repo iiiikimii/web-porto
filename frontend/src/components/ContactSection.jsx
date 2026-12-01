@@ -18,6 +18,10 @@ export function ContactSection({ apiBase }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(form),
       });
+      const contentType = res.headers.get('content-type') || '';
+      if (!contentType.includes('application/json')) {
+        throw new Error('Static mode');
+      }
       const data = await res.json();
       if (!res.ok) {
         setStatus({ type: 'err', text: data.error || 'Could not send message.' });

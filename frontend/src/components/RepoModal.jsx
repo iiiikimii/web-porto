@@ -5,16 +5,22 @@ import { formatRelativeTime, getLanguageColor } from '../utils/formatters.js';
 export function RepoModal({ repo, fetchRepoDetail, onClose }) {
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [detailError, setDetailError] = useState(null);
 
   useEffect(() => {
+    setDetail(null);
+    setDetailError(null);
     if (!repo) return;
+
     let active = true;
     setLoading(true);
     fetchRepoDetail(repo.name)
       .then((d) => {
         if (active) setDetail(d);
       })
-      .catch(() => {})
+      .catch((err) => {
+        if (active) setDetailError(err.message || 'Unable to load latest commit history.');
+      })
       .finally(() => {
         if (active) setLoading(false);
       });
@@ -115,6 +121,10 @@ export function RepoModal({ repo, fetchRepoDetail, onClose }) {
           {loading && !detail ? (
             <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: 8 }}>
               Fetching latest commit history…
+            </p>
+          ) : detailError ? (
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: 8 }}>
+              {detailError}
             </p>
           ) : view.commits?.length > 0 ? (
             <ul className="commit-list">

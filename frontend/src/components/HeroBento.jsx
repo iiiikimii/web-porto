@@ -25,8 +25,8 @@ export function HeroBento({
   syncing,
   onSync,
 }) {
-  const repoCount = profile?.publicRepos ?? repos.length ?? 29;
-  const featuredCount = repos.filter((r) => r.featured).length;
+  const repoCount = profile?.publicRepos ?? (repos.length || 30);
+  const featuredCount = repos.filter((r) => r.featured).length || 9;
   const topLangs = languages.slice(0, 5);
 
   return (
@@ -114,7 +114,7 @@ export function HeroBento({
               <span className="gh-stat-label">Public Repos</span>
             </div>
             <div className="gh-stat-box">
-              <span className="gh-stat-value">{featuredCount || 6}</span>
+              <span className="gh-stat-value">{featuredCount}</span>
               <span className="gh-stat-label">Featured Apps</span>
             </div>
             <div className="gh-stat-box">

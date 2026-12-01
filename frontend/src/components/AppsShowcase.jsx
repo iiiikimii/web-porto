@@ -254,48 +254,69 @@ export function AppsShowcase({
             </div>
 
             <div className="repo-list">
-              {filteredRepos.map((repo) => (
-                <button
-                  key={repo.id}
-                  type="button"
+              {filteredRepos.length === 0 ? (
+                <div
                   className="repo-row"
-                  onClick={() => onSelectRepo(repo)}
+                  style={{ gridColumn: '1 / -1', alignItems: 'flex-start' }}
                 >
-                  <div>
-                    <div className="repo-row-top">
-                      <span className="repo-name">{repo.name}</span>
-                      {repo.liveUrl && (
-                        <span
-                          className="tag"
-                          style={{ color: '#22c55e', borderColor: 'rgba(34,197,94,0.35)' }}
-                        >
-                          Live
+                  <p className="repo-row-desc">
+                    No repositories matched your current search or language filter.
+                  </p>
+                  <button
+                    type="button"
+                    className="mini-link"
+                    onClick={() => {
+                      setQuery('');
+                      setSelectedLang('All');
+                    }}
+                  >
+                    Reset filters
+                  </button>
+                </div>
+              ) : (
+                filteredRepos.map((repo) => (
+                  <button
+                    key={repo.id}
+                    type="button"
+                    className="repo-row"
+                    onClick={() => onSelectRepo(repo)}
+                  >
+                    <div>
+                      <div className="repo-row-top">
+                        <span className="repo-name">{repo.name}</span>
+                        {repo.liveUrl && (
+                          <span
+                            className="tag"
+                            style={{ color: '#22c55e', borderColor: 'rgba(34,197,94,0.35)' }}
+                          >
+                            Live
+                          </span>
+                        )}
+                      </div>
+                      <p className="repo-row-desc">{repo.description}</p>
+                    </div>
+
+                    <div className="repo-row-meta">
+                      {repo.language && (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                          <span
+                            className="lang-dot"
+                            style={{ backgroundColor: getLanguageColor(repo.language) }}
+                          />
+                          {repo.language}
                         </span>
                       )}
-                    </div>
-                    <p className="repo-row-desc">{repo.description}</p>
-                  </div>
-
-                  <div className="repo-row-meta">
-                    {repo.language && (
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                        <span
-                          className="lang-dot"
-                          style={{ backgroundColor: getLanguageColor(repo.language) }}
-                        />
-                        {repo.language}
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                        <Star size={12} /> {repo.stars}
                       </span>
-                    )}
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                      <Star size={12} /> {repo.stars}
-                    </span>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                      <GitFork size={12} /> {repo.forks}
-                    </span>
-                    <span>{formatRelativeTime(repo.pushedAt)}</span>
-                  </div>
-                </button>
-              ))}
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                        <GitFork size={12} /> {repo.forks}
+                      </span>
+                      <span>{formatRelativeTime(repo.pushedAt)}</span>
+                    </div>
+                  </button>
+                ))
+              )}
             </div>
           </div>
 

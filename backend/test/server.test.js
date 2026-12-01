@@ -218,3 +218,86 @@ test('API endpoints serve enriched GitHub repos, handle webhooks, and validate c
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('getRepoDetail preserves commits and README on 304 Not Modified responses', async () => {
+  let callCount = 0;
+  const service = new GitHubService({
+    username: 'iiiikimii',
+    fetchImpl: async (url, init) => {
+      callCount += 1;
+      const hasEtag = Boolean(init?.headers?.['If-None-Match']);
+      if (hasEtag) {
+        return new Response(null, { status: 304, headers: new Headers() });
+      }
+      if (url.endsWith('/repos/iiiikimii/Prediksi_Saham')) {
+        return new Response(
+          JSON.stringify({
+            id: 101,
+            name: 'Prediksi_Saham',
+            full_name: 'iiiikimii/Prediksi_Saham',
+            html_url: 'https://github.com/iiiikimii/Prediksi_Saham',
+            language: 'Jupyter Notebook',
+            stargazers_count: 4,
+            forks_count: 1,
+            pushed_at: '2026-11-24T18:09:54Z',
+            updated_at: '2026-11-24T18:09:54Z',
+          }),
+          { status: 200, headers: new Headers({ etag: '"repo-etag"' }) },
+        );
+      }
+      if (url.includes('/commits')) {
+        return new Response(
+          JSON.stringify([
+            {
+              sha: 'abcdef1234567',
+              commit: { message: 'Initial model', author: { name: 'Kimi', date: '2026-11-24T00:00:00Z' } },
+              html_url: 'https://github.com/iiiikimii/Prediksi_Saham/commit/abcdef1',
+            },
+          ]),
+          { status: 200, headers: new Headers({ etag: '"commits-etag"' }) },
+        );
+      }
+      if (url.includes('/readme')) {
+        return new Response(
+          JSON.stringify({ content: Buffer.from('# Prediksi Saham').toString('base64') }),
+          { status: 200, headers: new Headers({ etag: '"readme-etag"' }) },
+        );
+      }
+      return new Response('{}', { status: 404 });
+    },
+  });
+
+  const first = await service.getRepoDetail('Prediksi_Saham');
+  assert.equal(first.commits.length, 1);
+  assert.equal(first.readmeExcerpt, '# Prediksi Saham');
+
+  // Force cache TTL expiry so next call hits 304 Not Modified via ETag
+  service.cache.repoDetails.get('Prediksi_Saham').fetchedAt = 0;
+  const second = await service.getRepoDetail('Prediksi_Saham');
+  assert.equal(second.commits.length, 1);
+  assert.equal(second.readmeExcerpt, '# Prediksi Saham');
+  assert.equal(callCount, 6);
+});
+
+test('getRepoDetail falls back to curated CV metadata when GitHub rate limit is exceeded', async () => {
+  const service = new GitHubService({
+    username: 'iiiikimii',
+    fetchImpl: async () =>
+      new Response(JSON.stringify({ message: 'API rate limit exceeded' }), {
+        status: 403,
+        headers: new Headers({
+          'x-ratelimit-limit': '60',
+          'x-ratelimit-remaining': '0',
+          'x-ratelimit-reset': String(Math.floor(Date.now() / 1000) + 600),
+        }),
+      }),
+  });
+
+  const detail = await service.getRepoDetail('Prediksi_Saham');
+  assert.equal(detail.name, 'Prediksi_Saham');
+  assert.equal(detail.title, 'Multi-Sector IDX Stock Forecasting');
+  assert.equal(detail.liveUrl, 'https://prediksi-saham.vercel.app');
+
+  const syncRes = await service.sync({ source: 'poll' });
+  assert.equal(syncRes.ok, false);
+});

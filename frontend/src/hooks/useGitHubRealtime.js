@@ -1,7 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { CV_DATA, FALLBACK_FEATURED_META } from '../data/portfolioData.js';
+import {
+  buildOfflineFallbackRepos,
+  CV_DATA,
+  FALLBACK_FEATURED_META,
+} from '../data/portfolioData.js';
 
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+
+function normalizeUrl(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
 
 function enrichFallbackRepo(repo) {
   const meta = FALLBACK_FEATURED_META[repo.name];
@@ -13,8 +25,10 @@ function enrichFallbackRepo(repo) {
     category: meta?.category || (repo.language ? `${repo.language} Project` : 'Repository'),
     accent: meta?.accent || '#60a5fa',
     featured: Boolean(meta?.featured),
+    icon: meta?.icon || 'folder-git-2',
     isProfileReadme: repo.name.toLowerCase() === CV_DATA.githubUsername.toLowerCase(),
     description: meta?.description || repo.description || 'Open-source repository on GitHub.',
+    summary: meta?.summary || repo.description || null,
     highlights: meta?.highlights || [],
     stack: meta?.stack || (repo.language ? [repo.language] : []),
     language: repo.language,
@@ -22,7 +36,8 @@ function enrichFallbackRepo(repo) {
     stars: repo.stargazers_count ?? 0,
     forks: repo.forks_count ?? 0,
     htmlUrl: repo.html_url,
-    liveUrl: meta?.liveUrl || (repo.homepage ? repo.homepage : null),
+    liveUrl: meta?.liveUrl || normalizeUrl(repo.homepage) || null,
+    altLiveUrl: meta?.altLiveUrl || null,
     updatedAt: repo.updated_at,
     pushedAt: repo.pushed_at,
   };
@@ -30,7 +45,7 @@ function enrichFallbackRepo(repo) {
 
 /**
  * Connects to the Node.js backend via REST + Server-Sent Events (SSE) for real-time
- * GitHub updates. Gracefully falls back to direct GitHub REST polling if hosted statically.
+ * GitHub updates. Gracefully falls back to direct GitHub REST polling or offline CV cache.
  */
 export function useGitHubRealtime() {
   const [profile, setProfile] = useState(null);
@@ -53,8 +68,8 @@ export function useGitHubRealtime() {
 
   const applySnapshot = useCallback((data) => {
     if (data.profile) setProfile(data.profile);
-    if (Array.isArray(data.repos)) setRepos(data.repos);
-    if (Array.isArray(data.languages)) setLanguages(data.languages);
+    if (Array.isArray(data.repos) && data.repos.length > 0) setRepos(data.repos);
+    if (Array.isArray(data.languages) && data.languages.length > 0) setLanguages(data.languages);
     if (Array.isArray(data.activity)) setActivity(data.activity);
     if (data.lastSyncedAt || data.syncedAt) {
       setLastSyncedAt(data.lastSyncedAt || data.syncedAt);
@@ -70,7 +85,7 @@ export function useGitHubRealtime() {
     ]);
 
     if (!uRes.ok || !rRes.ok) {
-      throw new Error('Unable to reach GitHub API right now.');
+      throw new Error('Unable to reach GitHub API right now (rate limit or network).');
     }
 
     const [u, rawRepos, rawEvents] = await Promise.all([
@@ -126,7 +141,13 @@ export function useGitHubRealtime() {
       const res = await fetch(`${API_BASE}/api/portfolio`);
       if (!res.ok) throw new Error(`Backend HTTP ${res.status}`);
       const data = await res.json();
-      applySnapshot(data);
+      if (Array.isArray(data.repos) && data.repos.length > 0) {
+        applySnapshot(data);
+        setLoading(false);
+        return true;
+      }
+      // Backend responded but has empty cache (e.g. startup rate-limited): try direct GitHub fallback
+      await fetchDirectFromGitHub();
       setLoading(false);
       return true;
     } catch {
@@ -135,7 +156,8 @@ export function useGitHubRealtime() {
         setLoading(false);
         return false;
       } catch (ghErr) {
-        setError(ghErr.message);
+        setRepos((prev) => (prev.length > 0 ? prev : buildOfflineFallbackRepos()));
+        setError(`${ghErr.message} Showing curated CV showcase.`);
         setConnectionMode('offline');
         setLoading(false);
         return false;
@@ -145,16 +167,19 @@ export function useGitHubRealtime() {
 
   const triggerManualSync = useCallback(async () => {
     setSyncing(true);
+    setError(null);
     try {
       const res = await fetch(`${API_BASE}/api/github/sync`, { method: 'POST' });
       if (res.ok) {
         const data = await res.json();
-        applySnapshot(data);
-        showNotice('Synced latest repositories from GitHub');
-      } else {
-        await fetchDirectFromGitHub();
-        showNotice('Refreshed directly from GitHub API');
+        if (data.ok !== false && Array.isArray(data.repos) && data.repos.length > 0) {
+          applySnapshot(data);
+          showNotice('Synced latest repositories from GitHub');
+          return;
+        }
       }
+      await fetchDirectFromGitHub();
+      showNotice('Refreshed directly from GitHub API');
     } catch {
       try {
         await fetchDirectFromGitHub();
@@ -229,7 +254,7 @@ export function useGitHubRealtime() {
         `https://api.github.com/repos/${CV_DATA.githubUsername}/${encodeURIComponent(repoName)}/commits?per_page=5`,
       ),
     ]);
-    if (!rRes.ok) throw new Error('Unable to load repository details');
+    if (!rRes.ok) throw new Error('Unable to load repository details from GitHub');
     const r = await rRes.json();
     const commitsRaw = cRes.ok ? await cRes.json() : [];
     return {

@@ -15,7 +15,7 @@ const PORT = Number(process.env.PORT || 5000);
 const GITHUB_USERNAME = process.env.GITHUB_USERNAME || 'iiiikimii';
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN || '';
 const GITHUB_WEBHOOK_SECRET = process.env.GITHUB_WEBHOOK_SECRET || '';
-const SYNC_INTERVAL_MS = Number(process.env.SYNC_INTERVAL_MS || 30000);
+const SYNC_INTERVAL_MS = Number(process.env.SYNC_INTERVAL_MS || (GITHUB_TOKEN ? 30000 : 120000));
 const CORS_ORIGIN = process.env.CORS_ORIGIN || '*';
 
 const sseBroker = new SseBroker({ heartbeatMs: 25000 });

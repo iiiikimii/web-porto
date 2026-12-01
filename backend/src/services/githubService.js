@@ -182,45 +182,80 @@ export class GitHubService {
   async sync({ force = false, source = 'poll' } = {}) {
     if (this.syncInFlight) return this.syncInFlight;
 
+    if (
+      !force &&
+      this.cache.rateLimit?.remaining === 0 &&
+      this.cache.rateLimit?.resetAt &&
+      Date.now() < new Date(this.cache.rateLimit.resetAt).getTime()
+    ) {
+      return {
+        ok: false,
+        rateLimited: true,
+        error: this.cache.lastError || 'GitHub API rate limit reached; waiting for reset.',
+        syncedAt: this.cache.lastSyncedAt,
+      };
+    }
+
     this.syncInFlight = (async () => {
       if (force) {
         this.etags.clear();
       }
 
       try {
-        const [profileRes, reposRes, eventsRes] = await Promise.all([
+        const [profileSettled, reposSettled, eventsSettled] = await Promise.allSettled([
           this.requestGitHub(`/users/${this.username}`, 'profile'),
           this.requestGitHub(`/users/${this.username}/repos?sort=updated&per_page=100&type=owner`, 'repos'),
           this.requestGitHub(`/users/${this.username}/events/public?per_page=20`, 'events'),
         ]);
 
-        if (!profileRes.notModified && profileRes.data) {
-          const u = profileRes.data;
-          this.cache.profile = {
-            login: u.login,
-            name: u.name,
-            bio: u.bio,
-            avatarUrl: u.avatar_url,
-            htmlUrl: u.html_url,
-            location: u.location,
-            blog: u.blog,
-            publicRepos: u.public_repos,
-            followers: u.followers,
-            following: u.following,
-            updatedAt: u.updated_at,
-          };
+        const errors = [];
+
+        if (profileSettled.status === 'fulfilled') {
+          const profileRes = profileSettled.value;
+          if (!profileRes.notModified && profileRes.data) {
+            const u = profileRes.data;
+            this.cache.profile = {
+              login: u.login,
+              name: u.name,
+              bio: u.bio,
+              avatarUrl: u.avatar_url,
+              htmlUrl: u.html_url,
+              location: u.location,
+              blog: u.blog,
+              publicRepos: u.public_repos,
+              followers: u.followers,
+              following: u.following,
+              updatedAt: u.updated_at,
+            };
+          }
+        } else {
+          errors.push(profileSettled.reason?.message || 'Profile sync failed');
         }
 
-        if (!reposRes.notModified && Array.isArray(reposRes.data)) {
-          const enriched = reposRes.data
-            .map((r) => this.enrichRepo(r))
-            .sort((a, b) => new Date(b.pushedAt) - new Date(a.pushedAt));
-          this.cache.repos = enriched;
-          this.cache.languages = this.computeLanguages(enriched);
+        if (reposSettled.status === 'fulfilled') {
+          const reposRes = reposSettled.value;
+          if (!reposRes.notModified && Array.isArray(reposRes.data)) {
+            const enriched = reposRes.data
+              .map((r) => this.enrichRepo(r))
+              .sort((a, b) => new Date(b.pushedAt) - new Date(a.pushedAt));
+            this.cache.repos = enriched;
+            this.cache.languages = this.computeLanguages(enriched);
+          }
+        } else {
+          errors.push(reposSettled.reason?.message || 'Repos sync failed');
         }
 
-        if (!eventsRes.notModified && Array.isArray(eventsRes.data)) {
-          this.cache.activity = this.summarizeEvents(eventsRes.data);
+        if (eventsSettled.status === 'fulfilled') {
+          const eventsRes = eventsSettled.value;
+          if (!eventsRes.notModified && Array.isArray(eventsRes.data)) {
+            this.cache.activity = this.summarizeEvents(eventsRes.data);
+          }
+        } else {
+          errors.push(eventsSettled.reason?.message || 'Events sync failed');
+        }
+
+        if (profileSettled.status === 'rejected' && reposSettled.status === 'rejected') {
+          throw new Error(errors.join('; '));
         }
 
         const nextFingerprint = this.computeFingerprint(this.cache.repos, this.cache.activity);
@@ -229,7 +264,7 @@ export class GitHubService {
 
         this.cache.lastFingerprint = nextFingerprint;
         this.cache.lastSyncedAt = new Date().toISOString();
-        this.cache.lastError = null;
+        this.cache.lastError = errors.length > 0 && this.cache.repos.length === 0 ? errors[0] : null;
 
         if ((changed || source === 'webhook' || source === 'manual') && this.onUpdate) {
           this.onUpdate({
@@ -284,17 +319,60 @@ export class GitHubService {
       this.requestGitHub(`/repos/${this.username}/${safeName}/readme`, `readme:${repoName}`),
     ]);
 
-    let baseRepo = existing;
-    if (repoRes.status === 'fulfilled' && repoRes.value.data) {
+    let baseRepo = cached?.data || existing;
+    if (repoRes.status === 'fulfilled' && !repoRes.value.notModified && repoRes.value.data) {
       baseRepo = this.enrichRepo(repoRes.value.data);
+    }
+
+    if (!baseRepo) {
+      const metaEntry = Object.entries(FEATURED_APPS_META).find(
+        ([key]) => key.toLowerCase() === repoName.toLowerCase(),
+      );
+      if (metaEntry) {
+        const [exactName, meta] = metaEntry;
+        baseRepo = {
+          id: exactName,
+          name: exactName,
+          fullName: `${this.username}/${exactName}`,
+          title: meta.title,
+          category: meta.category,
+          accent: meta.accent,
+          featured: Boolean(meta.featured),
+          isProfileReadme: false,
+          description: meta.tagline,
+          summary: meta.summary,
+          highlights: meta.highlights || [],
+          stack: meta.stack || [],
+          icon: meta.icon || 'folder-git-2',
+          language: null,
+          topics: [],
+          stars: 0,
+          forks: 0,
+          watchers: 0,
+          openIssues: 0,
+          isFork: false,
+          archived: false,
+          defaultBranch: 'main',
+          htmlUrl: `https://github.com/${this.username}/${exactName}`,
+          liveUrl: meta.liveUrl || null,
+          altLiveUrl: meta.altLiveUrl || null,
+          createdAt: null,
+          updatedAt: null,
+          pushedAt: null,
+        };
+      }
     }
 
     if (!baseRepo) {
       return null;
     }
 
-    let commits = [];
-    if (commitsRes.status === 'fulfilled' && Array.isArray(commitsRes.value.data)) {
+    let commits = cached?.data?.commits || [];
+    if (
+      commitsRes.status === 'fulfilled' &&
+      !commitsRes.value.notModified &&
+      Array.isArray(commitsRes.value.data)
+    ) {
       commits = commitsRes.value.data.map((c) => ({
         sha: c.sha?.slice(0, 7),
         message: c.commit?.message?.split('\n')[0] || 'Commit',
@@ -304,8 +382,12 @@ export class GitHubService {
       }));
     }
 
-    let readmeExcerpt = null;
-    if (readmeRes.status === 'fulfilled' && readmeRes.value.data?.content) {
+    let readmeExcerpt = cached?.data?.readmeExcerpt ?? null;
+    if (
+      readmeRes.status === 'fulfilled' &&
+      !readmeRes.value.notModified &&
+      readmeRes.value.data?.content
+    ) {
       const decoded = Buffer.from(readmeRes.value.data.content, 'base64').toString('utf8');
       readmeExcerpt = decoded.slice(0, 2200);
     }
