@@ -35,8 +35,8 @@ const app = createApp({
   sseBroker,
   webhookSecret: GITHUB_WEBHOOK_SECRET,
   corsOrigin: CORS_ORIGIN,
-  clientDistDir: path.join(rootDir, 'client', 'dist'),
-  messagesFile: path.join(rootDir, 'server', 'data', 'messages.json'),
+  frontendDistDir: path.join(rootDir, 'frontend', 'dist'),
+  messagesFile: path.join(rootDir, 'backend', 'data', 'messages.json'),
 });
 
 const server = app.listen(PORT, () => {

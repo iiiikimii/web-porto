@@ -15,7 +15,7 @@ export function createApp({
   sseBroker,
   webhookSecret = '',
   corsOrigin = '*',
-  clientDistDir = null,
+  frontendDistDir = null,
   messagesFile = null,
 } = {}) {
   const app = express();
@@ -228,11 +228,11 @@ export function createApp({
     });
   });
 
-  if (clientDistDir && existsSync(clientDistDir)) {
-    app.use(express.static(clientDistDir));
+  if (frontendDistDir && existsSync(frontendDistDir)) {
+    app.use(express.static(frontendDistDir));
     app.get('*', (req, res, next) => {
       if (req.path.startsWith('/api/')) return next();
-      return res.sendFile(path.join(clientDistDir, 'index.html'));
+      return res.sendFile(path.join(frontendDistDir, 'index.html'));
     });
   }
 
