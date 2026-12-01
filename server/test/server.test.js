@@ -1,0 +1,204 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import { createApp } from '../src/app.js';
+import { GitHubService, verifyGitHubSignature } from '../src/services/githubService.js';
+import { SseBroker } from '../src/services/sseBroker.js';
+
+function createMockFetch() {
+  return async (url) => {
+    const headers = new Headers({
+      'x-ratelimit-limit': '60',
+      'x-ratelimit-remaining': '59',
+      etag: '"mock-etag-1"',
+    });
+
+    if (url.endsWith('/users/iiiikimii')) {
+      return new Response(
+        JSON.stringify({
+          login: 'iiiikimii',
+          name: 'Kimi Bashori',
+          bio: 'Informatics student & developer',
+          avatar_url: 'https://avatars.githubusercontent.com/u/1?v=4',
+          html_url: 'https://github.com/iiiikimii',
+          public_repos: 2,
+          followers: 5,
+          following: 3,
+          updated_at: '2026-11-24T00:00:00Z',
+        }),
+        { status: 200, headers },
+      );
+    }
+
+    if (url.includes('/repos?')) {
+      return new Response(
+        JSON.stringify([
+          {
+            id: 101,
+            name: 'Prediksi_Saham',
+            full_name: 'iiiikimii/Prediksi_Saham',
+            description: null,
+            language: 'Jupyter Notebook',
+            topics: ['deep-learning', 'rnn'],
+            stargazers_count: 4,
+            forks_count: 1,
+            watchers_count: 4,
+            open_issues_count: 0,
+            fork: false,
+            archived: false,
+            default_branch: 'main',
+            html_url: 'https://github.com/iiiikimii/Prediksi_Saham',
+            homepage: 'https://prediksi-saham.vercel.app',
+            created_at: '2026-11-01T00:00:00Z',
+            updated_at: '2026-11-24T18:09:54Z',
+            pushed_at: '2026-11-24T18:09:54Z',
+          },
+          {
+            id: 102,
+            name: 'RFIDxIoT',
+            full_name: 'iiiikimii/RFIDxIoT',
+            description: 'ESP32 RFID attendance system',
+            language: 'JavaScript',
+            topics: ['iot', 'esp32'],
+            stargazers_count: 2,
+            forks_count: 0,
+            watchers_count: 2,
+            open_issues_count: 0,
+            fork: false,
+            archived: false,
+            default_branch: 'main',
+            html_url: 'https://github.com/iiiikimii/RFIDxIoT',
+            homepage: null,
+            created_at: '2026-06-01T00:00:00Z',
+            updated_at: '2026-09-29T15:27:11Z',
+            pushed_at: '2026-09-29T15:27:11Z',
+          },
+        ]),
+        { status: 200, headers },
+      );
+    }
+
+    if (url.includes('/events/public')) {
+      return new Response(
+        JSON.stringify([
+          {
+            id: 'evt-1',
+            type: 'PushEvent',
+            repo: { name: 'iiiikimii/Prediksi_Saham' },
+            payload: { size: 1, commits: [{ message: 'Update IDX sector model' }] },
+            created_at: '2026-11-24T18:09:54Z',
+          },
+        ]),
+        { status: 200, headers },
+      );
+    }
+
+    return new Response(JSON.stringify({ message: 'Not found' }), { status: 404, headers });
+  };
+}
+
+test('verifyGitHubSignature validates HMAC-SHA256 payloads', () => {
+  const secret = 'super-secret';
+  const payload = Buffer.from(JSON.stringify({ ref: 'refs/heads/main' }));
+  const validSig = `sha256=${crypto.createHmac('sha256', secret).update(payload).digest('hex')}`;
+
+  assert.equal(verifyGitHubSignature(payload, validSig, secret), true);
+  assert.equal(verifyGitHubSignature(payload, 'sha256=deadbeef', secret), false);
+});
+
+test('API endpoints serve enriched GitHub repos, handle webhooks, and validate contact form', async () => {
+  const sseBroker = new SseBroker({ heartbeatMs: 60000 });
+  const broadcasts = [];
+  const originalBroadcast = sseBroker.broadcast.bind(sseBroker);
+  sseBroker.broadcast = (event, data) => {
+    broadcasts.push({ event, data });
+    return originalBroadcast(event, data);
+  };
+
+  const githubService = new GitHubService({
+    username: 'iiiikimii',
+    fetchImpl: createMockFetch(),
+    onUpdate: (payload) => sseBroker.broadcast('github:update', payload),
+  });
+
+  const secret = 'test-webhook-secret';
+  const app = createApp({
+    githubService,
+    sseBroker,
+    webhookSecret: secret,
+  });
+
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, () => resolve(s));
+  });
+
+  try {
+    const { port } = server.address();
+    const base = `http://127.0.0.1:${port}`;
+
+    const portfolioRes = await fetch(`${base}/api/portfolio`);
+    assert.equal(portfolioRes.status, 200);
+    const portfolio = await portfolioRes.json();
+    assert.equal(portfolio.cv.handle, 'iiiikimii');
+    assert.equal(portfolio.repos.length, 2);
+    assert.equal(portfolio.repos[0].title, 'Multi-Sector IDX Stock Forecasting');
+    assert.equal(portfolio.repos[0].liveUrl, 'https://prediksi-saham.vercel.app');
+
+    const filteredRes = await fetch(`${base}/api/github/repos?language=JavaScript`);
+    const filtered = await filteredRes.json();
+    assert.equal(filtered.repos.length, 1);
+    assert.equal(filtered.repos[0].name, 'RFIDxIoT');
+
+    // Invalid webhook signature -> 401
+    const badWebhook = await fetch(`${base}/api/github/webhook`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-github-event': 'push',
+        'x-hub-signature-256': 'sha256=invalid',
+      },
+      body: JSON.stringify({ repository: { name: 'RFIDxIoT' } }),
+    });
+    assert.equal(badWebhook.status, 401);
+
+    // Valid webhook signature -> 200 + SSE broadcast
+    const bodyStr = JSON.stringify({ repository: { name: 'RFIDxIoT' } });
+    const sig = `sha256=${crypto.createHmac('sha256', secret).update(bodyStr).digest('hex')}`;
+    const goodWebhook = await fetch(`${base}/api/github/webhook`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-github-event': 'push',
+        'x-hub-signature-256': sig,
+      },
+      body: bodyStr,
+    });
+    assert.equal(goodWebhook.status, 200);
+    const webhookJson = await goodWebhook.json();
+    assert.equal(webhookJson.ok, true);
+    assert.equal(broadcasts.some((b) => b.event === 'github:update' && b.data.source === 'webhook'), true);
+
+    // Contact form validation
+    const invalidContact = await fetch(`${base}/api/contact`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: 'A', email: 'bad', message: 'hi' }),
+    });
+    assert.equal(invalidContact.status, 400);
+
+    const validContact = await fetch(`${base}/api/contact`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Recruiter',
+        email: 'recruiter@example.com',
+        subject: 'Internship',
+        message: 'Hello Kimi, would love to discuss an engineering role.',
+      }),
+    });
+    assert.equal(validContact.status, 201);
+  } finally {
+    sseBroker.stop();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
