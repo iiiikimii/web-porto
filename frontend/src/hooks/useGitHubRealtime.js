@@ -15,6 +15,18 @@ function normalizeUrl(raw) {
   return `https://${trimmed}`;
 }
 
+export function computeLanguages(repos) {
+  const counts = new Map();
+  for (const r of repos) {
+    if (!r.language || r.isProfileReadme) continue;
+    counts.set(r.language, (counts.get(r.language) || 0) + 1);
+  }
+  const total = Array.from(counts.values()).reduce((s, n) => s + n, 0) || 1;
+  return Array.from(counts.entries())
+    .map(([name, count]) => ({ name, count, percentage: Math.round((count / total) * 100) }))
+    .sort((a, b) => b.count - a.count);
+}
+
 function enrichFallbackRepo(repo) {
   const meta = FALLBACK_FEATURED_META[repo.name];
   return {
@@ -23,7 +35,7 @@ function enrichFallbackRepo(repo) {
     fullName: repo.full_name,
     title: meta?.title || repo.name.replace(/[_-]+/g, ' '),
     category: meta?.category || (repo.language ? `${repo.language} Project` : 'Repository'),
-    accent: meta?.accent || '#60a5fa',
+    accent: meta?.accent || '#818cf8',
     featured: Boolean(meta?.featured),
     icon: meta?.icon || 'folder-git-2',
     isProfileReadme: repo.name.toLowerCase() === CV_DATA.githubUsername.toLowerCase(),
@@ -45,7 +57,7 @@ function enrichFallbackRepo(repo) {
 
 /**
  * Connects to the Node.js backend via REST + Server-Sent Events (SSE) for real-time
- * GitHub updates. Gracefully falls back to direct GitHub REST polling or offline CV cache.
+ * GitHub updates. Falls back to direct GitHub REST polling, then to the curated CV showcase.
  */
 export function useGitHubRealtime() {
   const [profile, setProfile] = useState(null);
@@ -55,25 +67,42 @@ export function useGitHubRealtime() {
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
-  const [connectionMode, setConnectionMode] = useState('connecting'); // live-sse | static-github | offline
-  const [error, setError] = useState(null);
+  const [connectionMode, setConnectionMode] = useState('connecting'); // live-sse | static-github | reconnecting | offline
+  const [notice, setNotice] = useState(null); // soft, non-blocking info message
   const [liveNotice, setLiveNotice] = useState(null);
   const noticeTimerRef = useRef(null);
 
-  const showNotice = useCallback((message) => {
+  const showToast = useCallback((message) => {
     setLiveNotice({ id: Date.now(), message });
     if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
-    noticeTimerRef.current = setTimeout(() => setLiveNotice(null), 6000);
+    noticeTimerRef.current = setTimeout(() => setLiveNotice(null), 5000);
   }, []);
 
+  const dismissToast = useCallback(() => setLiveNotice(null), []);
+
   const applySnapshot = useCallback((data) => {
-    if (data.profile) setProfile(data.profile);
-    if (Array.isArray(data.repos) && data.repos.length > 0) setRepos(data.repos);
+    if (data.profile) {
+      // Never replace a real profile with a fallback one
+      setProfile((prev) => (data.profile.fallback && prev && !prev.fallback ? prev : data.profile));
+    }
+    if (Array.isArray(data.repos) && data.repos.length > 0) {
+      setRepos(data.repos);
+      setNotice(null);
+    }
     if (Array.isArray(data.languages) && data.languages.length > 0) setLanguages(data.languages);
-    if (Array.isArray(data.activity)) setActivity(data.activity);
+    if (Array.isArray(data.activity) && data.activity.length > 0) setActivity(data.activity);
     if (data.lastSyncedAt || data.syncedAt) {
       setLastSyncedAt(data.lastSyncedAt || data.syncedAt);
     }
+  }, []);
+
+  const applyOfflineFallback = useCallback(() => {
+    const offline = buildOfflineFallbackRepos();
+    setRepos((prev) => (prev.length > 0 ? prev : offline));
+    setLanguages((prev) => (prev.length > 0 ? prev : computeLanguages(offline)));
+    setNotice(
+      'GitHub API is temporarily rate-limited, so curated projects from my CV are shown. Live data refreshes automatically.',
+    );
   }, []);
 
   const fetchDirectFromGitHub = useCallback(async () => {
@@ -85,7 +114,7 @@ export function useGitHubRealtime() {
     ]);
 
     if (!uRes.ok || !rRes.ok) {
-      throw new Error('Unable to reach GitHub API right now (rate limit or network).');
+      throw new Error('GitHub API unavailable (rate limit or network).');
     }
 
     const [u, rawRepos, rawEvents] = await Promise.all([
@@ -97,16 +126,6 @@ export function useGitHubRealtime() {
     const enriched = rawRepos
       .map(enrichFallbackRepo)
       .sort((a, b) => new Date(b.pushedAt) - new Date(a.pushedAt));
-
-    const langCounts = new Map();
-    for (const r of enriched) {
-      if (!r.language || r.isProfileReadme) continue;
-      langCounts.set(r.language, (langCounts.get(r.language) || 0) + 1);
-    }
-    const total = Array.from(langCounts.values()).reduce((s, n) => s + n, 0) || 1;
-    const computedLangs = Array.from(langCounts.entries())
-      .map(([name, count]) => ({ name, count, percentage: Math.round((count / total) * 100) }))
-      .sort((a, b) => b.count - a.count);
 
     const summarizedEvents = (Array.isArray(rawEvents) ? rawEvents : []).slice(0, 12).map((ev) => ({
       id: ev.id,
@@ -128,69 +147,68 @@ export function useGitHubRealtime() {
         following: u.following,
       },
       repos: enriched,
-      languages: computedLangs,
+      languages: computeLanguages(enriched),
       activity: summarizedEvents,
       lastSyncedAt: new Date().toISOString(),
     });
-    setConnectionMode('static-github');
   }, [applySnapshot]);
 
+  /** Returns true when the backend is reachable (so SSE can be used). */
   const loadPortfolio = useCallback(async () => {
-    setError(null);
+    let backendOk = false;
     try {
       const res = await fetch(`${API_BASE}/api/portfolio`);
-      if (!res.ok) throw new Error(`Backend HTTP ${res.status}`);
-      const data = await res.json();
-      if (Array.isArray(data.repos) && data.repos.length > 0) {
+      const type = res.headers.get('content-type') || '';
+      if (res.ok && type.includes('application/json')) {
+        const data = await res.json();
+        backendOk = true;
         applySnapshot(data);
-        setLoading(false);
-        return true;
+        if (Array.isArray(data.repos) && data.repos.length > 0) {
+          setLoading(false);
+          return true;
+        }
       }
-      // Backend responded but has empty cache (e.g. startup rate-limited): try direct GitHub fallback
-      await fetchDirectFromGitHub();
-      setLoading(false);
-      return true;
     } catch {
-      try {
-        await fetchDirectFromGitHub();
-        setLoading(false);
-        return false;
-      } catch (ghErr) {
-        setRepos((prev) => (prev.length > 0 ? prev : buildOfflineFallbackRepos()));
-        setError(`${ghErr.message} Showing curated CV showcase.`);
-        setConnectionMode('offline');
-        setLoading(false);
-        return false;
-      }
+      // Backend unreachable — continue with direct GitHub fallback
     }
-  }, [applySnapshot, fetchDirectFromGitHub]);
+
+    try {
+      await fetchDirectFromGitHub();
+      if (!backendOk) setConnectionMode('static-github');
+    } catch {
+      applyOfflineFallback();
+      if (!backendOk) setConnectionMode('offline');
+    }
+    setLoading(false);
+    return backendOk;
+  }, [applyOfflineFallback, applySnapshot, fetchDirectFromGitHub]);
 
   const triggerManualSync = useCallback(async () => {
     setSyncing(true);
-    setError(null);
     try {
-      const res = await fetch(`${API_BASE}/api/github/sync`, { method: 'POST' });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.ok !== false && Array.isArray(data.repos) && data.repos.length > 0) {
-          applySnapshot(data);
-          showNotice('Synced latest repositories from GitHub');
-          return;
+      try {
+        const res = await fetch(`${API_BASE}/api/github/sync`, { method: 'POST' });
+        const type = res.headers.get('content-type') || '';
+        if (res.ok && type.includes('application/json')) {
+          const data = await res.json();
+          if (data.ok !== false && Array.isArray(data.repos) && data.repos.length > 0) {
+            applySnapshot(data);
+            showToast('Synced latest repositories from GitHub');
+            return;
+          }
         }
+      } catch {
+        // fall through to direct GitHub
       }
       await fetchDirectFromGitHub();
-      showNotice('Refreshed directly from GitHub API');
+      showToast('Refreshed directly from GitHub');
     } catch {
-      try {
-        await fetchDirectFromGitHub();
-        showNotice('Refreshed directly from GitHub API');
-      } catch (err) {
-        setError(err.message);
-      }
+      applyOfflineFallback();
+      showToast('GitHub is rate-limited right now — try again in a few minutes');
     } finally {
       setSyncing(false);
     }
-  }, [applySnapshot, fetchDirectFromGitHub, showNotice]);
+  }, [applyOfflineFallback, applySnapshot, fetchDirectFromGitHub, showToast]);
 
   useEffect(() => {
     let eventSource = null;
@@ -204,31 +222,32 @@ export function useGitHubRealtime() {
       if (backendReachable && typeof EventSource !== 'undefined') {
         eventSource = new EventSource(`${API_BASE}/api/stream`);
 
-        eventSource.addEventListener('connected', () => {
-          setConnectionMode('live-sse');
-        });
+        eventSource.addEventListener('connected', () => setConnectionMode('live-sse'));
 
         eventSource.addEventListener('github:update', (ev) => {
           try {
             const payload = JSON.parse(ev.data);
             applySnapshot(payload);
-            const reason =
+            showToast(
               payload.source === 'webhook'
-                ? 'Live push received via GitHub Webhook!'
-                : 'GitHub repositories updated in real time';
-            showNotice(reason);
+                ? 'Live push received via GitHub Webhook'
+                : 'GitHub repositories updated in real time',
+            );
           } catch {
             // Ignore malformed SSE frame
           }
         });
 
+        eventSource.onopen = () => setConnectionMode('live-sse');
         eventSource.onerror = () => {
           setConnectionMode((prev) => (prev === 'live-sse' ? 'reconnecting' : prev));
         };
       } else {
         fallbackPoll = setInterval(() => {
-          fetchDirectFromGitHub().catch(() => {});
-        }, 60000);
+          fetchDirectFromGitHub()
+            .then(() => setConnectionMode('static-github'))
+            .catch(() => {});
+        }, 120000);
       }
     })();
 
@@ -238,12 +257,13 @@ export function useGitHubRealtime() {
       if (fallbackPoll) clearInterval(fallbackPoll);
       if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
     };
-  }, [applySnapshot, fetchDirectFromGitHub, loadPortfolio, showNotice]);
+  }, [applySnapshot, fetchDirectFromGitHub, loadPortfolio, showToast]);
 
   const fetchRepoDetail = useCallback(async (repoName) => {
     try {
       const res = await fetch(`${API_BASE}/api/github/repos/${encodeURIComponent(repoName)}`);
-      if (res.ok) return await res.json();
+      const type = res.headers.get('content-type') || '';
+      if (res.ok && type.includes('application/json')) return await res.json();
     } catch {
       // Fallback below
     }
@@ -251,10 +271,10 @@ export function useGitHubRealtime() {
     const [rRes, cRes] = await Promise.all([
       fetch(`https://api.github.com/repos/${CV_DATA.githubUsername}/${encodeURIComponent(repoName)}`),
       fetch(
-        `https://api.github.com/repos/${CV_DATA.githubUsername}/${encodeURIComponent(repoName)}/commits?per_page=5`,
+        `https://api.github.com/repos/${CV_DATA.githubUsername}/${encodeURIComponent(repoName)}/commits?per_page=6`,
       ),
     ]);
-    if (!rRes.ok) throw new Error('Unable to load repository details from GitHub');
+    if (!rRes.ok) throw new Error('Commit history is unavailable right now (GitHub rate limit).');
     const r = await rRes.json();
     const commitsRaw = cRes.ok ? await cRes.json() : [];
     return {
@@ -280,9 +300,9 @@ export function useGitHubRealtime() {
     loading,
     syncing,
     connectionMode,
-    error,
+    notice,
     liveNotice,
-    dismissNotice: () => setLiveNotice(null),
+    dismissNotice: dismissToast,
     triggerManualSync,
     fetchRepoDetail,
   };

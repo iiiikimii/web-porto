@@ -402,10 +402,31 @@ export class GitHubService {
     return detail;
   }
 
+  /**
+   * Profile used when the GitHub API is unreachable or rate-limited. The avatar URL
+   * points to GitHub's avatar CDN, which is not subject to REST API rate limits.
+   */
+  getFallbackProfile() {
+    return {
+      login: this.username,
+      name: null,
+      bio: null,
+      avatarUrl: `https://avatars.githubusercontent.com/${this.username}?size=460`,
+      htmlUrl: `https://github.com/${this.username}`,
+      location: null,
+      blog: null,
+      publicRepos: this.cache.repos.length || null,
+      followers: null,
+      following: null,
+      updatedAt: null,
+      fallback: true,
+    };
+  }
+
   getSnapshot() {
     return {
       username: this.username,
-      profile: this.cache.profile,
+      profile: this.cache.profile || this.getFallbackProfile(),
       repos: this.cache.repos,
       languages: this.cache.languages,
       activity: this.cache.activity,

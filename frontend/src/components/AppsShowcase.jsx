@@ -1,38 +1,41 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
-  Bot,
-  CalendarCheck,
-  Cpu,
-  ExternalLink,
+  AlertCircle,
+  ArrowUpRight,
+  ChevronDown,
+  ChevronUp,
   FolderGit2,
-  Gamepad2,
   GitBranch,
+  GitCommit,
   GitFork,
   Github,
-  Kanban,
-  Receipt,
   RefreshCw,
-  ScanLine,
   Search,
   Sparkles,
   Star,
-  TrendingUp,
 } from 'lucide-react';
+import { CV_DATA } from '../data/portfolioData.js';
 import { formatRelativeTime, getLanguageColor } from '../utils/formatters.js';
+import { getAppGroup, getAppIcon } from '../utils/ui.js';
+import { Reveal } from './Reveal.jsx';
 
-const APP_ICONS = {
-  'trending-up': TrendingUp,
-  cpu: Cpu,
-  bot: Bot,
-  'gamepad-2': Gamepad2,
-  receipt: Receipt,
-  'calendar-check': CalendarCheck,
-  'git-branch': GitBranch,
-  kanban: Kanban,
-  'scan-line': ScanLine,
-  'folder-git-2': FolderGit2,
-};
+const CATEGORIES = ['All', 'AI & ML', 'IoT', 'Automation', 'Web & Tools'];
+const INITIAL_REPO_LIMIT = 8;
+
+function handleSpotlight(e) {
+  const rect = e.currentTarget.getBoundingClientRect();
+  e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
+  e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
+}
+
+function getEventIcon(type) {
+  if (type === 'PushEvent') return GitCommit;
+  if (type === 'CreateEvent') return GitBranch;
+  if (type === 'WatchEvent') return Star;
+  if (type === 'ForkEvent') return GitFork;
+  return Activity;
+}
 
 export function AppsShowcase({
   repos,
@@ -40,20 +43,42 @@ export function AppsShowcase({
   activity,
   loading,
   syncing,
-  error,
+  notice,
   onSync,
   onSelectRepo,
 }) {
+  const [activeTab, setActiveTab] = useState('All');
   const [query, setQuery] = useState('');
   const [selectedLang, setSelectedLang] = useState('All');
   const [sortBy, setSortBy] = useState('updated');
+  const [showAllRepos, setShowAllRepos] = useState(false);
 
   const featuredApps = useMemo(
     () => repos.filter((r) => r.featured && !r.isProfileReadme),
     [repos],
   );
 
+  const tabCounts = useMemo(() => {
+    const counts = { All: featuredApps.length };
+    for (const app of featuredApps) {
+      const grp = getAppGroup(app.category);
+      counts[grp] = (counts[grp] || 0) + 1;
+    }
+    return counts;
+  }, [featuredApps]);
+
+  const visibleFeatured = useMemo(() => {
+    if (activeTab === 'All') return featuredApps;
+    return featuredApps.filter((app) => getAppGroup(app.category) === activeTab);
+  }, [featuredApps, activeTab]);
+
   const filterLanguages = useMemo(() => ['All', ...languages.map((l) => l.name)], [languages]);
+
+  useEffect(() => {
+    if (selectedLang !== 'All' && !filterLanguages.includes(selectedLang)) {
+      setSelectedLang('All');
+    }
+  }, [filterLanguages, selectedLang]);
 
   const filteredRepos = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -72,164 +97,180 @@ export function AppsShowcase({
     if (sortBy === 'name') {
       return [...list].sort((a, b) => a.name.localeCompare(b.name));
     }
-    return [...list].sort((a, b) => new Date(b.pushedAt) - new Date(a.pushedAt));
+    if (sortBy === 'stars') {
+      return [...list].sort((a, b) => b.stars - a.stars || new Date(b.pushedAt) - new Date(a.pushedAt));
+    }
+    return [...list].sort((a, b) => new Date(b.pushedAt || 0) - new Date(a.pushedAt || 0));
   }, [repos, query, selectedLang, sortBy]);
+
+  const displayedRepos = showAllRepos ? filteredRepos : filteredRepos.slice(0, INITIAL_REPO_LIMIT);
 
   return (
     <section id="apps" className="section">
       <div className="container">
-        <div className="section-header">
+        <div className="section-head">
           <div>
             <span className="eyebrow">
               <Sparkles size={14} />
-              <span>Applications &amp; Live GitHub Showcase</span>
+              <span>Projects &amp; Live GitHub</span>
             </span>
             <h2 className="section-title">Developed Applications</h2>
             <p className="section-subtitle">
-              Featured builds from my CV alongside every public repository synced in real time
-              from <span style={{ fontFamily: 'var(--font-mono)' }}>@iiiikimii</span>. Click any
-              card to inspect commits and details.
+              Featured systems from my CV alongside live public repositories synced in real
+              time from <span className="mono">@{CV_DATA.githubUsername}</span>.
             </p>
           </div>
 
-          <button type="button" className="btn btn-secondary" onClick={onSync} disabled={syncing}>
-            <RefreshCw size={15} className={syncing ? 'spin' : ''} />
-            <span>{syncing ? 'Syncing GitHub…' : 'Refresh GitHub'}</span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={onSync} disabled={syncing}>
+            <RefreshCw size={14} className={syncing ? 'spin' : ''} />
+            <span>{syncing ? 'Syncing…' : 'Refresh GitHub'}</span>
           </button>
         </div>
 
-        {error && (
-          <div className="form-feedback err" style={{ marginBottom: 20 }}>
-            {error}
+        {notice && (
+          <div className="notice" role="status">
+            <AlertCircle size={18} />
+            <span>{notice}</span>
           </div>
         )}
 
+        <div className="tabs" role="tablist" aria-label="Filter featured projects by domain">
+          {CATEGORIES.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === cat}
+              className={`tab ${activeTab === cat ? 'is-active' : ''}`}
+              onClick={() => setActiveTab(cat)}
+            >
+              <span>{cat}</span>
+              <span className="tab-count">{tabCounts[cat] || 0}</span>
+            </button>
+          ))}
+        </div>
+
         {loading ? (
-          <div className="featured-grid">
-            {[1, 2, 3].map((n) => (
-              <div key={n} className="card app-card" style={{ minHeight: 220, opacity: 0.6 }}>
-                Loading application from GitHub…
-              </div>
+          <div className="apps-grid">
+            {[1, 2, 3, 4].map((n) => (
+              <div
+                key={n}
+                className={`card skeleton skeleton-card ${n === 1 ? 'is-wide' : ''}`}
+                aria-hidden="true"
+              />
             ))}
           </div>
         ) : (
-          <div className="featured-grid">
-            {featuredApps.map((app) => {
-              const Icon = APP_ICONS[app.icon] || FolderGit2;
-              return (
-                <article
-                  key={app.id}
-                  className="card app-card"
-                  style={{ '--p-accent': app.accent }}
-                >
-                  <div>
-                    <div className="app-card-head">
-                      <div className="app-icon-box">
-                        <Icon size={20} />
+          <div className="apps-grid">
+            {visibleFeatured.length === 0 ? (
+              <div className="card empty-state">
+                <p>No featured projects in this category yet.</p>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setActiveTab('All')}>
+                  Show all projects
+                </button>
+              </div>
+            ) : (
+              visibleFeatured.map((app, idx) => {
+                const Icon = getAppIcon(app.icon);
+                const isWide = activeTab === 'All' && idx === 0;
+                return (
+                  <Reveal
+                    as="article"
+                    key={app.id}
+                    delay={Math.min(idx, 5) * 50}
+                    className={`card app-card glow-border ${isWide ? 'is-wide' : ''}`}
+                    style={{ '--accent': app.accent }}
+                    onMouseMove={handleSpotlight}
+                  >
+                    <div className="app-cover">
+                      <div className="app-cover-icon">
+                        <Icon size={24} />
                       </div>
-                      <span className="app-category">{app.category}</span>
+                      <div className="app-cover-tags">
+                        <span className="cover-chip">{app.category}</span>
+                        {app.liveUrl && (
+                          <span className="live-tag">
+                            <span className="pulse-dot" style={{ width: 6, height: 6 }} />
+                            Live
+                          </span>
+                        )}
+                      </div>
                     </div>
 
-                    <h3 className="app-title">{app.title}</h3>
-                    <p className="app-desc">{app.description}</p>
-
-                    {app.highlights?.length > 0 && (
-                      <div className="app-highlights">
-                        {app.highlights.map((h) => (
-                          <span key={h} className="highlight-pill">
-                            {h}
-                          </span>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="app-card-footer">
-                    <span
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        color: 'var(--text-muted)',
-                        fontFamily: 'var(--font-mono)',
-                        fontSize: '0.75rem',
-                      }}
-                    >
-                      <span
-                        className="lang-dot"
-                        style={{ backgroundColor: getLanguageColor(app.language) }}
-                      />
-                      <span>{app.language || 'Project'}</span>
-                      <span>· {formatRelativeTime(app.pushedAt)}</span>
-                    </span>
-
-                    <div className="card-actions">
-                      <button
-                        type="button"
-                        className="mini-link"
-                        onClick={() => onSelectRepo(app)}
-                      >
-                        Details
-                      </button>
-                      {app.liveUrl ? (
-                        <a
-                          href={app.liveUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="mini-link primary"
-                        >
-                          <span>Live</span>
-                          <ExternalLink size={12} />
-                        </a>
-                      ) : (
-                        <a
-                          href={app.htmlUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="mini-link"
-                        >
-                          <Github size={12} />
-                          <span>Repo</span>
-                        </a>
+                    <div className="app-body">
+                      <h3 className="app-title">{app.title}</h3>
+                      <p className="app-desc">{app.description}</p>
+                      {app.highlights?.length > 0 && (
+                        <div className="chip-row">
+                          {app.highlights.slice(0, 3).map((h) => (
+                            <span key={h} className="chip">
+                              {h}
+                            </span>
+                          ))}
+                        </div>
                       )}
                     </div>
-                  </div>
-                </article>
-              );
-            })}
+
+                    <div className="app-foot">
+                      <span className="app-meta">
+                        <span
+                          className="lang-dot"
+                          style={{ backgroundColor: getLanguageColor(app.language) }}
+                        />
+                        <span>{app.language || 'Project'}</span>
+                        {app.pushedAt && <span>· {formatRelativeTime(app.pushedAt)}</span>}
+                      </span>
+
+                      <div className="app-actions">
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          onClick={() => onSelectRepo(app)}
+                        >
+                          Details
+                        </button>
+                        {app.liveUrl ? (
+                          <a
+                            href={app.liveUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-primary btn-sm"
+                          >
+                            Live
+                            <ArrowUpRight size={13} />
+                          </a>
+                        ) : (
+                          <a
+                            href={app.htmlUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-ghost btn-sm"
+                          >
+                            <Github size={13} />
+                            Repo
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  </Reveal>
+                );
+              })
+            )}
           </div>
         )}
 
-        <div className="explorer-layout">
+        <div className="explorer">
           <div className="card explorer-panel">
-            <div className="section-header" style={{ marginBottom: 16 }}>
+            <div className="explorer-head">
               <div>
-                <h3 style={{ fontSize: '1.2rem' }}>All GitHub Repositories ({filteredRepos.length})</h3>
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.86rem' }}>
-                  Updated automatically via Server-Sent Events &amp; GitHub Webhooks.
-                </p>
-              </div>
-              <div style={{ display: 'flex', gap: 6 }}>
-                <button
-                  type="button"
-                  className={`filter-pill ${sortBy === 'updated' ? 'active' : ''}`}
-                  onClick={() => setSortBy('updated')}
-                >
-                  Recent Push
-                </button>
-                <button
-                  type="button"
-                  className={`filter-pill ${sortBy === 'name' ? 'active' : ''}`}
-                  onClick={() => setSortBy('name')}
-                >
-                  A–Z
-                </button>
+                <h3>All GitHub Repositories ({filteredRepos.length})</h3>
+                <p>Updated live via Server-Sent Events &amp; GitHub Webhooks.</p>
               </div>
             </div>
 
-            <div className="explorer-controls">
-              <div className="search-box">
-                <Search size={16} color="var(--text-muted)" />
+            <div className="toolbar">
+              <div className="field-shell search-shell">
+                <Search size={16} />
                 <input
                   type="search"
                   placeholder="Search repositories by name, stack, or description…"
@@ -238,33 +279,53 @@ export function AppsShowcase({
                   aria-label="Search GitHub repositories"
                 />
               </div>
-            </div>
 
-            <div className="filter-pills">
-              {filterLanguages.map((lang) => (
+              <div className="field-shell select-shell">
+                <select
+                  aria-label="Filter repositories by language"
+                  value={selectedLang}
+                  onChange={(e) => setSelectedLang(e.target.value)}
+                >
+                  {filterLanguages.map((lang) => (
+                    <option key={lang} value={lang}>
+                      {lang === 'All' ? 'All languages' : lang}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="segmented" role="group" aria-label="Sort repositories">
                 <button
-                  key={lang}
                   type="button"
-                  className={`filter-pill ${selectedLang === lang ? 'active' : ''}`}
-                  onClick={() => setSelectedLang(lang)}
+                  className={sortBy === 'updated' ? 'is-active' : ''}
+                  onClick={() => setSortBy('updated')}
                 >
-                  {lang}
+                  Recent
                 </button>
-              ))}
+                <button
+                  type="button"
+                  className={sortBy === 'stars' ? 'is-active' : ''}
+                  onClick={() => setSortBy('stars')}
+                >
+                  Stars
+                </button>
+                <button
+                  type="button"
+                  className={sortBy === 'name' ? 'is-active' : ''}
+                  onClick={() => setSortBy('name')}
+                >
+                  A–Z
+                </button>
+              </div>
             </div>
 
-            <div className="repo-list">
-              {filteredRepos.length === 0 ? (
-                <div
-                  className="repo-row"
-                  style={{ gridColumn: '1 / -1', alignItems: 'flex-start' }}
-                >
-                  <p className="repo-row-desc">
-                    No repositories matched your current search or language filter.
-                  </p>
+            <div className="repo-grid">
+              {displayedRepos.length === 0 ? (
+                <div className="empty-state">
+                  <p>No repositories matched your search or language filter.</p>
                   <button
                     type="button"
-                    className="mini-link"
+                    className="btn btn-ghost btn-sm"
                     onClick={() => {
                       setQuery('');
                       setSelectedLang('All');
@@ -274,31 +335,27 @@ export function AppsShowcase({
                   </button>
                 </div>
               ) : (
-                filteredRepos.map((repo) => (
+                displayedRepos.map((repo) => (
                   <button
                     key={repo.id}
                     type="button"
-                    className="repo-row"
+                    className="repo-card"
                     onClick={() => onSelectRepo(repo)}
                   >
                     <div>
-                      <div className="repo-row-top">
-                        <span className="repo-name">{repo.name}</span>
-                        {repo.liveUrl && (
-                          <span
-                            className="tag"
-                            style={{ color: '#22c55e', borderColor: 'rgba(34,197,94,0.35)' }}
-                          >
-                            Live
-                          </span>
-                        )}
+                      <div className="repo-top">
+                        <span className="repo-name">
+                          <FolderGit2 size={15} />
+                          <span>{repo.name}</span>
+                        </span>
+                        {repo.liveUrl && <span className="live-tag">Live</span>}
                       </div>
-                      <p className="repo-row-desc">{repo.description}</p>
+                      <p className="repo-desc">{repo.description}</p>
                     </div>
 
-                    <div className="repo-row-meta">
+                    <div className="repo-meta">
                       {repo.language && (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                        <span>
                           <span
                             className="lang-dot"
                             style={{ backgroundColor: getLanguageColor(repo.language) }}
@@ -306,47 +363,70 @@ export function AppsShowcase({
                           {repo.language}
                         </span>
                       )}
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                      <span>
                         <Star size={12} /> {repo.stars}
                       </span>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                      <span>
                         <GitFork size={12} /> {repo.forks}
                       </span>
-                      <span>{formatRelativeTime(repo.pushedAt)}</span>
+                      {repo.pushedAt && <span>{formatRelativeTime(repo.pushedAt)}</span>}
                     </div>
                   </button>
                 ))
               )}
             </div>
+
+            {filteredRepos.length > INITIAL_REPO_LIMIT && (
+              <div className="show-more">
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  onClick={() => setShowAllRepos((s) => !s)}
+                >
+                  {showAllRepos ? (
+                    <>
+                      <ChevronUp size={15} />
+                      Show fewer
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown size={15} />
+                      Show all {filteredRepos.length} repositories
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
           </div>
 
           <aside className="card activity-panel">
-            <h3
-              style={{
-                fontSize: '1.15rem',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-              }}
-            >
-              <Activity size={18} color="#22c55e" />
-              <span>Real-Time GitHub Feed</span>
+            <h3>
+              <span className="pulse-dot" />
+              <span>Real-Time Activity</span>
             </h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.84rem', marginTop: 4 }}>
-              Recent public pushes and repository events on @{activity[0]?.fullRepo?.split('/')[0] || 'iiiikimii'}.
-            </p>
+            <p>Recent public pushes &amp; events on @{CV_DATA.githubUsername}.</p>
 
             <ul className="activity-list">
               {activity.length === 0 ? (
-                <li className="activity-item">No recent public events returned by GitHub yet.</li>
+                <li className="muted-text" style={{ paddingTop: 8 }}>
+                  No recent public events available right now.
+                </li>
               ) : (
-                activity.slice(0, 8).map((ev) => (
-                  <li key={ev.id} className="activity-item">
-                    <div className="activity-repo">{ev.repo}</div>
-                    <div className="activity-summary">{ev.summary}</div>
-                    <div className="activity-time">{formatRelativeTime(ev.createdAt)}</div>
-                  </li>
-                ))
+                activity.slice(0, 7).map((ev) => {
+                  const EvIcon = getEventIcon(ev.type);
+                  return (
+                    <li key={ev.id} className="activity-item">
+                      <span className="activity-icon">
+                        <EvIcon size={14} />
+                      </span>
+                      <div style={{ minWidth: 0 }}>
+                        <div className="activity-repo">{ev.repo}</div>
+                        <div className="activity-summary">{ev.summary}</div>
+                        <div className="activity-time">{formatRelativeTime(ev.createdAt)}</div>
+                      </div>
+                    </li>
+                  );
+                })
               )}
             </ul>
           </aside>

@@ -1,171 +1,210 @@
 import {
+  ArrowRight,
   ArrowUpRight,
-  FolderGit2,
+  BadgeCheck,
+  Download,
   Github,
   GraduationCap,
-  Layers,
   Mail,
   MapPin,
   RefreshCw,
 } from 'lucide-react';
 import { CV_DATA } from '../data/portfolioData.js';
 import { formatClockTime, getLanguageColor } from '../utils/formatters.js';
+import { assetUrl, getAvatarSources, getInitials } from '../utils/ui.js';
+import { Avatar } from './Avatar.jsx';
+import { Reveal } from './Reveal.jsx';
 
-const FACT_ICONS = {
-  'graduation-cap': GraduationCap,
-  'map-pin': MapPin,
-  layers: Layers,
-};
-
-export function HeroBento({
-  profile,
-  repos,
-  languages,
-  lastSyncedAt,
-  syncing,
-  onSync,
-}) {
-  const repoCount = profile?.publicRepos ?? (repos.length || 30);
-  const featuredCount = repos.filter((r) => r.featured).length || 9;
+function ProfileCard({ profile, repos, languages, lastSyncedAt, syncing, onSync }) {
   const topLangs = languages.slice(0, 5);
+  const langTotal = topLangs.reduce((s, l) => s + l.count, 0) || 1;
+  const repoCount = profile?.publicRepos ?? (repos.length || '—');
+  const name = profile?.name || CV_DATA.shortName;
 
   return (
-    <section id="top" className="hero-section">
-      <div className="container hero-bento">
-        <article className="card hero-main">
-          <div>
-            <div className="hero-name-row">
-              <span className="status-chip">
-                <span className="live-dot" />
-                <span>{CV_DATA.fullName}</span>
-              </span>
-            </div>
+    <aside className="card profile-card glow-border" aria-label="GitHub profile">
+      <div className="profile-top">
+        <div className="avatar-ring">
+          <Avatar
+            sources={getAvatarSources(profile)}
+            alt={`${CV_DATA.fullName} profile photo`}
+            initials={getInitials(CV_DATA.shortName)}
+          />
+          <span className="avatar-status" title="Active on GitHub">
+            <span className="pulse-dot" />
+          </span>
+        </div>
+        <div style={{ minWidth: 0 }}>
+          <h2 className="profile-name">{name}</h2>
+          <a
+            href={profile?.htmlUrl || CV_DATA.githubUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="profile-handle"
+          >
+            @{profile?.login || CV_DATA.githubUsername}
+            <ArrowUpRight size={13} />
+          </a>
+        </div>
+      </div>
 
-            <h1 className="hero-title">{CV_DATA.headline}</h1>
-            <p className="hero-lead">{CV_DATA.subheadline}</p>
+      <p className="profile-bio">
+        {profile?.bio ||
+          'Informatics student building software, automation systems, and AI-powered applications.'}
+      </p>
 
-            <div className="fact-pills">
-              {CV_DATA.facts.map((fact) => {
-                const Icon = FACT_ICONS[fact.icon] || Layers;
-                return (
-                  <span key={fact.label} className="fact-pill">
-                    <Icon size={15} />
-                    <span>{fact.label}</span>
-                  </span>
-                );
-              })}
-            </div>
-          </div>
+      <ul className="profile-meta">
+        <li>
+          <GraduationCap size={16} />
+          {CV_DATA.university} · S1 Informatics
+        </li>
+        <li>
+          <MapPin size={16} />
+          {CV_DATA.location}, Indonesia
+        </li>
+        <li>
+          <BadgeCheck size={16} />
+          Full-Stack · IoT · AI · Project Management
+        </li>
+      </ul>
 
-          <div className="hero-cta-row">
-            <a href="#apps" className="btn btn-primary">
-              <FolderGit2 size={17} />
-              <span>Explore Applications</span>
-            </a>
-            <a
-              href={CV_DATA.githubUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="btn btn-secondary"
-            >
-              <Github size={17} />
-              <span>GitHub (@{CV_DATA.githubUsername})</span>
-              <ArrowUpRight size={15} />
-            </a>
-            <a href="#contact" className="btn btn-secondary">
-              <Mail size={17} />
-              <span>Get in Touch</span>
-            </a>
-          </div>
-        </article>
+      <div className="profile-stats">
+        <div>
+          <strong>{repoCount}</strong>
+          <span>Repositories</span>
+        </div>
+        <div>
+          <strong>{profile?.followers ?? '—'}</strong>
+          <span>Followers</span>
+        </div>
+        <div>
+          <strong>{profile?.following ?? '—'}</strong>
+          <span>Following</span>
+        </div>
+      </div>
 
-        <aside className="card github-card" aria-label="Live GitHub profile card">
-          <div>
-            <div className="gh-profile-top">
-              <div className="gh-avatar-wrap">
-                {profile?.avatarUrl ? (
-                  <img src={profile.avatarUrl} alt={profile.name || CV_DATA.shortName} />
-                ) : (
-                  <Github size={28} />
-                )}
-              </div>
-              <div>
-                <h2>{profile?.name || CV_DATA.shortName}</h2>
-                <a
-                  href={profile?.htmlUrl || CV_DATA.githubUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="gh-handle"
-                >
-                  github.com/{profile?.login || CV_DATA.githubUsername} ↗
-                </a>
-              </div>
-            </div>
+      <div className="lang-block">
+        <div className="lang-label">
+          <span>Language mix</span>
+          <span>{topLangs.length ? `${topLangs.length} langs` : '…'}</span>
+        </div>
+        <div className="lang-bar" role="img" aria-label="Repository language distribution">
+          {topLangs.length > 0 ? (
+            topLangs.map((lang) => (
+              <span
+                key={lang.name}
+                style={{
+                  width: `${(lang.count / langTotal) * 100}%`,
+                  backgroundColor: getLanguageColor(lang.name),
+                }}
+                title={`${lang.name}: ${lang.percentage}%`}
+              />
+            ))
+          ) : (
+            <span className="skeleton" style={{ width: '100%' }} />
+          )}
+        </div>
+        <div className="lang-legend">
+          {topLangs.map((lang) => (
+            <span key={lang.name}>
+              <span className="lang-dot" style={{ backgroundColor: getLanguageColor(lang.name) }} />
+              {lang.name} <span style={{ color: 'var(--text-subtle)' }}>{lang.percentage}%</span>
+            </span>
+          ))}
+        </div>
+      </div>
 
-            <p className="gh-bio" style={{ marginTop: 14 }}>
-              {profile?.bio ||
-                'Informatics student interested in building software, automation systems, and AI-powered applications.'}
-            </p>
-          </div>
+      <div className="sync-row">
+        <span>Synced · {formatClockTime(lastSyncedAt)}</span>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onSync} disabled={syncing}>
+          <RefreshCw size={13} className={syncing ? 'spin' : ''} />
+          {syncing ? 'Syncing…' : 'Sync now'}
+        </button>
+      </div>
+    </aside>
+  );
+}
 
-          <div className="gh-stats-grid">
-            <div className="gh-stat-box">
-              <span className="gh-stat-value">{repoCount}</span>
-              <span className="gh-stat-label">Public Repos</span>
-            </div>
-            <div className="gh-stat-box">
-              <span className="gh-stat-value">{featuredCount}</span>
-              <span className="gh-stat-label">Featured Apps</span>
-            </div>
-            <div className="gh-stat-box">
-              <span className="gh-stat-value">{profile?.followers ?? '—'}</span>
-              <span className="gh-stat-label">Followers</span>
-            </div>
-          </div>
+export function HeroBento(props) {
+  const { profile, repos } = props;
+  const featuredCount = repos.filter((r) => r.featured).length || 9;
+  const stats = [
+    { value: profile?.publicRepos ?? (repos.length || '30'), label: 'Public repositories' },
+    { value: featuredCount, label: 'Featured applications' },
+    { value: CV_DATA.experiences.length, label: 'Roles & key projects' },
+    { value: '7th', label: 'Semester, Informatics' },
+  ];
 
-          <div>
-            <div className="eyebrow" style={{ marginBottom: 8 }}>
-              Live Language Mix
+  return (
+    <section id="top" className="hero">
+      <div className="container hero-grid">
+        <div className="hero-copy">
+          <Reveal>
+            <span className="hero-badge">
+              <span className="pulse-dot" />
+              {CV_DATA.availability}
+            </span>
+          </Reveal>
+
+          <Reveal delay={80}>
+            <p className="hero-greeting">{CV_DATA.greeting}</p>
+            <h1 className="hero-title">
+              {CV_DATA.headlineLead} <span className="gradient-text">{CV_DATA.headlineAccent}</span>
+            </h1>
+          </Reveal>
+
+          <Reveal delay={160}>
+            <p className="hero-sub">{CV_DATA.subheadline}</p>
+          </Reveal>
+
+          <Reveal delay={240}>
+            <div className="hero-ctas">
+              <a href="#apps" className="btn btn-primary">
+                Explore projects
+                <ArrowRight size={17} />
+              </a>
+              <a href={assetUrl(CV_DATA.cvFile)} className="btn btn-ghost" download>
+                <Download size={17} />
+                Download CV
+              </a>
+              <a
+                href={CV_DATA.githubUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="icon-btn"
+                style={{ width: 48, height: 48, borderRadius: 14 }}
+                aria-label="GitHub profile"
+                title="GitHub"
+              >
+                <Github size={19} />
+              </a>
+              <a
+                href={`mailto:${CV_DATA.email}`}
+                className="icon-btn"
+                style={{ width: 48, height: 48, borderRadius: 14 }}
+                aria-label="Send email"
+                title="Email"
+              >
+                <Mail size={19} />
+              </a>
             </div>
-            <div className="lang-bar" role="img" aria-label="GitHub repository language distribution">
-              {topLangs.length > 0 ? (
-                topLangs.map((lang) => (
-                  <div
-                    key={lang.name}
-                    style={{
-                      width: `${Math.max(lang.percentage, 4)}%`,
-                      backgroundColor: getLanguageColor(lang.name),
-                    }}
-                    title={`${lang.name}: ${lang.percentage}%`}
-                  />
-                ))
-              ) : (
-                <div style={{ width: '100%', backgroundColor: 'var(--border)' }} />
-              )}
-            </div>
-            <div className="lang-legend">
-              {topLangs.map((lang) => (
-                <span key={lang.name} className="lang-legend-item">
-                  <span
-                    className="lang-dot"
-                    style={{ backgroundColor: getLanguageColor(lang.name) }}
-                  />
-                  <span>
-                    {lang.name} ({lang.percentage}%)
-                  </span>
-                </span>
+          </Reveal>
+
+          <Reveal delay={320}>
+            <dl className="hero-stats">
+              {stats.map((s) => (
+                <div key={s.label} className="hero-stat">
+                  <dt>{s.label}</dt>
+                  <dd>{s.value}</dd>
+                </div>
               ))}
-            </div>
-          </div>
+            </dl>
+          </Reveal>
+        </div>
 
-          <div className="sync-footer">
-            <span>Synced {formatClockTime(lastSyncedAt)}</span>
-            <button type="button" className="sync-btn" onClick={onSync} disabled={syncing}>
-              <RefreshCw size={13} className={syncing ? 'spin' : ''} />
-              <span>{syncing ? 'Syncing…' : 'Sync Now'}</span>
-            </button>
-          </div>
-        </aside>
+        <Reveal delay={200} className="hero-side">
+          <ProfileCard {...props} />
+        </Reveal>
       </div>
     </section>
   );

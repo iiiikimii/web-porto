@@ -300,4 +300,10 @@ test('getRepoDetail falls back to curated CV metadata when GitHub rate limit is 
 
   const syncRes = await service.sync({ source: 'poll' });
   assert.equal(syncRes.ok, false);
+
+  // Snapshot still exposes a renderable avatar even without GitHub API access
+  const snap = service.getSnapshot();
+  assert.equal(snap.profile.login, 'iiiikimii');
+  assert.match(snap.profile.avatarUrl, /^https:\/\/avatars\.githubusercontent\.com\/iiiikimii/);
+  assert.equal(snap.profile.fallback, true);
 });

@@ -1,16 +1,20 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, GitCommit, Github, Star, X } from 'lucide-react';
+import { useLockBody } from '../hooks/useUi.js';
 import { formatRelativeTime, getLanguageColor } from '../utils/formatters.js';
+import { getAppIcon } from '../utils/ui.js';
 
 export function RepoModal({ repo, fetchRepoDetail, onClose }) {
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(false);
   const [detailError, setDetailError] = useState(null);
 
+  useLockBody(Boolean(repo));
+
   useEffect(() => {
     setDetail(null);
     setDetailError(null);
-    if (!repo) return;
+    if (!repo) return undefined;
 
     let active = true;
     setLoading(true);
@@ -37,6 +41,7 @@ export function RepoModal({ repo, fetchRepoDetail, onClose }) {
 
   if (!repo) return null;
   const view = detail || repo;
+  const Icon = getAppIcon(view.icon);
 
   return (
     <div
@@ -46,120 +51,132 @@ export function RepoModal({ repo, fetchRepoDetail, onClose }) {
       aria-label={`${view.title} details`}
       onClick={onClose}
     >
-      <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-        <div className="modal-head">
-          <div>
-            <span className="eyebrow" style={{ marginBottom: 4 }}>
-              {view.category}
-            </span>
-            <h3 style={{ fontSize: '1.5rem' }}>{view.title}</h3>
-            <p
-              style={{
-                fontFamily: 'var(--font-mono)',
-                fontSize: '0.8rem',
-                color: 'var(--text-muted)',
-                marginTop: 4,
-              }}
-            >
-              {view.fullName}
-            </p>
+      <div
+        className="modal"
+        style={{ '--accent': view.accent || '#8b5cf6' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="modal-cover">
+          <div className="modal-title-row">
+            <div className="app-cover-icon">
+              <Icon size={24} />
+            </div>
+            <div>
+              <span className="cover-chip" style={{ marginBottom: 8 }}>
+                {view.category}
+              </span>
+              <h3>{view.title}</h3>
+              <p className="modal-sub">{view.fullName}</p>
+            </div>
           </div>
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close modal">
+
+          <button
+            type="button"
+            className="icon-btn modal-close"
+            onClick={onClose}
+            aria-label="Close modal"
+          >
             <X size={18} />
           </button>
         </div>
 
-        <p style={{ color: 'var(--text-muted)', marginTop: 14 }}>
-          {view.summary || view.description}
-        </p>
+        <div className="modal-body">
+          <p>{view.summary || view.description}</p>
 
-        <div className="tag-list" style={{ marginTop: 14 }}>
-          {view.language && (
-            <span className="tag" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <span
-                className="lang-dot"
-                style={{ backgroundColor: getLanguageColor(view.language) }}
-              />
-              {view.language}
-            </span>
-          )}
-          <span className="tag" style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-            <Star size={12} /> {view.stars} stars
-          </span>
-          <span className="tag">Updated {formatRelativeTime(view.pushedAt)}</span>
-          {view.stack?.map((s) => (
-            <span key={s} className="tag">
-              {s}
-            </span>
-          ))}
-        </div>
-
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 18 }}>
-          <a href={view.htmlUrl} target="_blank" rel="noreferrer" className="btn btn-secondary">
-            <Github size={16} />
-            <span>Open Repository</span>
-          </a>
-          {view.liveUrl && (
-            <a href={view.liveUrl} target="_blank" rel="noreferrer" className="btn btn-primary">
-              <span>Open Live App</span>
-              <ExternalLink size={15} />
-            </a>
-          )}
-          {view.altLiveUrl && (
-            <a href={view.altLiveUrl} target="_blank" rel="noreferrer" className="btn btn-secondary">
-              <span>Mirror Deployment</span>
-              <ExternalLink size={15} />
-            </a>
-          )}
-        </div>
-
-        <div style={{ marginTop: 22 }}>
-          <h4 style={{ fontSize: '0.98rem', display: 'flex', alignItems: 'center', gap: 7 }}>
-            <GitCommit size={16} />
-            <span>Recent Commits</span>
-          </h4>
-          {loading && !detail ? (
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: 8 }}>
-              Fetching latest commit history…
-            </p>
-          ) : detailError ? (
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: 8 }}>
-              {detailError}
-            </p>
-          ) : view.commits?.length > 0 ? (
-            <ul className="commit-list">
-              {view.commits.map((c) => (
-                <li key={c.sha} className="commit-item">
-                  <span>{c.message}</span>
-                  <a
-                    href={c.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: '0.75rem',
-                      color: 'var(--text-muted)',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {c.sha} · {formatRelativeTime(c.date)}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: 8 }}>
-              No commit metadata available.
-            </p>
-          )}
-        </div>
-
-        {view.readmeExcerpt && (
-          <div style={{ marginTop: 20 }}>
-            <h4 style={{ fontSize: '0.98rem' }}>README Preview</h4>
-            <pre className="readme-box">{view.readmeExcerpt}</pre>
+          <div className="modal-stats">
+            <div className="modal-stat">
+              <span>Language</span>
+              <strong>
+                {view.language ? (
+                  <>
+                    <span
+                      className="lang-dot"
+                      style={{ backgroundColor: getLanguageColor(view.language) }}
+                    />
+                    {view.language}
+                  </>
+                ) : (
+                  'Multi-stack'
+                )}
+              </strong>
+            </div>
+            <div className="modal-stat">
+              <span>Stars</span>
+              <strong>
+                <Star size={14} /> {view.stars ?? 0}
+              </strong>
+            </div>
+            <div className="modal-stat">
+              <span>Forks</span>
+              <strong>{view.forks ?? 0}</strong>
+            </div>
+            <div className="modal-stat">
+              <span>Last push</span>
+              <strong>{formatRelativeTime(view.pushedAt)}</strong>
+            </div>
           </div>
-        )}
+
+          {view.stack?.length > 0 && (
+            <div className="chip-row" style={{ marginTop: 18 }}>
+              {view.stack.map((s) => (
+                <span key={s} className="chip chip-mono">
+                  {s}
+                </span>
+              ))}
+            </div>
+          )}
+
+          <div className="modal-actions">
+            <a href={view.htmlUrl} target="_blank" rel="noreferrer" className="btn btn-ghost">
+              <Github size={16} />
+              Open Repository
+            </a>
+            {view.liveUrl && (
+              <a href={view.liveUrl} target="_blank" rel="noreferrer" className="btn btn-primary">
+                Open Live App
+                <ExternalLink size={15} />
+              </a>
+            )}
+            {view.altLiveUrl && (
+              <a href={view.altLiveUrl} target="_blank" rel="noreferrer" className="btn btn-ghost">
+                Mirror Deployment
+                <ExternalLink size={15} />
+              </a>
+            )}
+          </div>
+
+          <div className="modal-section">
+            <h4>
+              <GitCommit size={16} />
+              Recent Commits
+            </h4>
+            {loading && !detail ? (
+              <p className="muted-text">Fetching latest commit history…</p>
+            ) : detailError ? (
+              <p className="muted-text">{detailError}</p>
+            ) : view.commits?.length > 0 ? (
+              <ul className="commit-list">
+                {view.commits.map((c) => (
+                  <li key={c.sha} className="commit-item">
+                    <span className="commit-msg">{c.message}</span>
+                    <a href={c.url} target="_blank" rel="noreferrer" className="commit-sha">
+                      {c.sha} · {formatRelativeTime(c.date)}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted-text">No commit metadata available.</p>
+            )}
+          </div>
+
+          {view.readmeExcerpt && (
+            <div className="modal-section">
+              <h4>README Preview</h4>
+              <pre className="readme-box">{view.readmeExcerpt}</pre>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
