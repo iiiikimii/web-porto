@@ -1346,7 +1346,6 @@ select {
 }
 
 .live-preview-trigger {
-  cursor: pointer;
   padding: 16px 16px 0;
 }
 

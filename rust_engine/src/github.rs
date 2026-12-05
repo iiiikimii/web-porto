@@ -276,6 +276,9 @@ impl GitHubClient {
     }
 
     pub async fn fetch_repo_detail(&self, repo_name: &str) -> Option<RepoDetail> {
+        if !is_valid_repo_name(repo_name) {
+            return None;
+        }
         let repo_url = format!("{GITHUB_API_BASE}/repos/{}/{}", self.username, repo_name);
         let commits_url = format!(
             "{GITHUB_API_BASE}/repos/{}/{}/commits?per_page=6",
@@ -525,16 +528,25 @@ pub fn compute_languages(repos: &[RepoItem]) -> Vec<LanguageStat> {
 pub fn validate_contact(req: &ContactRequest) -> Result<ContactResponse, String> {
     let name = req.name.as_deref().unwrap_or("").trim();
     let email = req.email.as_deref().unwrap_or("").trim();
+    let subject = req.subject.as_deref().unwrap_or("").trim();
     let message = req.message.as_deref().unwrap_or("").trim();
 
-    if name.chars().count() < 2 {
-        return Err("Please provide your name (at least 2 characters).".to_string());
+    let name_len = name.chars().count();
+    let email_len = email.chars().count();
+    let subject_len = subject.chars().count();
+    let msg_len = message.chars().count();
+
+    if name_len < 2 || name_len > 100 {
+        return Err("Please provide your name (2 to 100 characters).".to_string());
     }
-    if !is_valid_email(email) {
+    if email_len > 160 || !is_valid_email(email) {
         return Err("Please provide a valid email address.".to_string());
     }
-    if message.chars().count() < 10 {
-        return Err("Please write a message of at least 10 characters.".to_string());
+    if subject_len > 180 {
+        return Err("Subject must be 180 characters or fewer.".to_string());
+    }
+    if msg_len < 10 || msg_len > 4000 {
+        return Err("Please write a message between 10 and 4,000 characters.".to_string());
     }
 
     let now_ms = SystemTime::now()
@@ -562,12 +574,25 @@ fn is_valid_email(email: &str) -> bool {
         && !domain.contains(char::is_whitespace)
 }
 
+pub fn is_valid_repo_name(name: &str) -> bool {
+    let len = name.len();
+    if len == 0 || len > 100 || name == "." || name == ".." {
+        return false;
+    }
+    name.bytes()
+        .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.'))
+}
+
 fn normalize_url(raw: Option<&str>) -> Option<String> {
     let trimmed = raw?.trim();
     if trimmed.is_empty() {
         return None;
     }
-    if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
+    let lower = trimmed.to_ascii_lowercase();
+    if lower.starts_with("javascript:") || lower.starts_with("data:") || lower.starts_with("vbscript:") {
+        return None;
+    }
+    if lower.starts_with("http://") || lower.starts_with("https://") {
         Some(trimmed.to_string())
     } else {
         Some(format!("https://{trimmed}"))
@@ -680,5 +705,21 @@ mod tests {
     fn base64_decodes_readme() {
         let decoded = decode_base64_utf8("IyBL\naW1p\n").unwrap();
         assert_eq!(decoded, "# Kimi");
+    }
+
+    #[test]
+    fn security_validators_reject_traversal_and_unsafe_urls() {
+        assert!(is_valid_repo_name("Prediksi_Saham"));
+        assert!(is_valid_repo_name("web-porto"));
+        assert!(!is_valid_repo_name("../secret"));
+        assert!(!is_valid_repo_name("repo?admin=1"));
+        assert!(!is_valid_repo_name(".."));
+
+        assert_eq!(normalize_url(Some("javascript:alert(1)")), None);
+        assert_eq!(normalize_url(Some("data:text/html,hi")), None);
+        assert_eq!(
+            normalize_url(Some("prediksi-saham.vercel.app")),
+            Some("https://prediksi-saham.vercel.app".to_string())
+        );
     }
 }

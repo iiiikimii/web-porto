@@ -1,5 +1,5 @@
-use axum::http::StatusCode;
-use rust_engine::{ErrorResponse, GitHubClient};
+use axum::http::{Method, StatusCode};
+use rust_engine::{is_valid_repo_name, ErrorResponse, GitHubClient};
 use vercel_runtime::{run, service_fn, Error, Request, Response, ResponseBody};
 
 #[tokio::main]
@@ -8,16 +8,17 @@ async fn main() -> Result<(), Error> {
 }
 
 async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
-    let name = extract_repo_name(&req);
-    let Some(repo_name) = name else {
-        let err = serde_json::to_string(&ErrorResponse {
-            error: "Missing repository name".to_string(),
-        })?;
-        return Ok(Response::builder()
-            .status(StatusCode::BAD_REQUEST)
-            .header("content-type", "application/json")
-            .body(ResponseBody::from(err))?);
+    if req.method() != Method::GET {
+        return json_error(StatusCode::METHOD_NOT_ALLOWED, "Method not allowed");
+    }
+
+    let Some(repo_name) = extract_repo_name(&req) else {
+        return json_error(StatusCode::BAD_REQUEST, "Missing repository name");
     };
+
+    if !is_valid_repo_name(&repo_name) {
+        return json_error(StatusCode::BAD_REQUEST, "Invalid repository name");
+    }
 
     let client = GitHubClient::from_env();
     match client.fetch_repo_detail(&repo_name).await {
@@ -29,16 +30,18 @@ async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
                 .header("cache-control", "s-maxage=60, stale-while-revalidate=120")
                 .body(ResponseBody::from(body))?)
         }
-        None => {
-            let err = serde_json::to_string(&ErrorResponse {
-                error: "Repository not found".to_string(),
-            })?;
-            Ok(Response::builder()
-                .status(StatusCode::NOT_FOUND)
-                .header("content-type", "application/json")
-                .body(ResponseBody::from(err))?)
-        }
+        None => json_error(StatusCode::NOT_FOUND, "Repository not found"),
     }
+}
+
+fn json_error(status: StatusCode, msg: &str) -> Result<Response<ResponseBody>, Error> {
+    let body = serde_json::to_string(&ErrorResponse {
+        error: msg.to_string(),
+    })?;
+    Ok(Response::builder()
+        .status(status)
+        .header("content-type", "application/json")
+        .body(ResponseBody::from(body))?)
 }
 
 fn extract_repo_name(req: &Request) -> Option<String> {

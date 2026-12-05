@@ -14,7 +14,14 @@ function cleanHost(url) {
  * Renders a modern browser window mockup displaying a live website screenshot
  * with multi-provider fallback and a stylized gradient fallback if offline.
  */
-export function LivePreview({ url, title, accent = '#10b981', iconName = 'globe', compact = false }) {
+export function LivePreview({
+  url,
+  title,
+  accent = '#10b981',
+  iconName = 'globe',
+  compact = false,
+  onInspect = null,
+}) {
   const sources = useMemo(() => {
     if (!url) return [];
     const encoded = encodeURIComponent(url);
@@ -67,7 +74,24 @@ export function LivePreview({ url, title, accent = '#10b981', iconName = 'globe'
         </span>
       </div>
 
-      <div className="browser-viewport">
+      <div
+        className="browser-viewport"
+        role={onInspect ? 'button' : undefined}
+        tabIndex={onInspect ? 0 : undefined}
+        aria-label={onInspect ? `Inspect ${title}` : undefined}
+        style={onInspect ? { cursor: 'pointer' } : undefined}
+        onClick={onInspect || undefined}
+        onKeyDown={
+          onInspect
+            ? (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  onInspect();
+                }
+              }
+            : undefined
+        }
+      >
         {!showFallback ? (
           <>
             {!loaded && <div className="skeleton browser-skeleton" aria-hidden="true" />}

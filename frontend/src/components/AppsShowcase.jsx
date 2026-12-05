@@ -193,19 +193,13 @@ export function AppsShowcase({
                     style={{ '--accent': app.accent }}
                     onMouseMove={handleSpotlight}
                   >
-                    <div
-                      className="live-preview-trigger"
-                      onClick={() => onSelectRepo(app)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => e.key === 'Enter' && onSelectRepo(app)}
-                      aria-label={`Inspect ${app.title}`}
-                    >
+                    <div className="live-preview-trigger">
                       <LivePreview
                         url={app.liveUrl}
                         title={app.title}
                         accent={app.accent}
                         iconName={app.icon}
+                        onInspect={() => onSelectRepo(app)}
                       />
                     </div>
 
