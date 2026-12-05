@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use axum::extract::{Path, State};
-use axum::http::{HeaderValue, Method, StatusCode};
+use axum::http::{header::CONTENT_TYPE, HeaderName, Method, StatusCode};
 use axum::response::sse::{Event, KeepAlive, Sse};
 use axum::response::{IntoResponse, Json};
 use axum::routing::{get, post};
@@ -101,10 +101,7 @@ fn build_router(state: AppState) -> Router {
     let cors = CorsLayer::new()
         .allow_origin(Any)
         .allow_methods([Method::GET, Method::POST, Method::OPTIONS])
-        .allow_headers([
-            axum::http::header::CONTENT_TYPE,
-            HeaderValue::from_static("x-requested-with").into(),
-        ]);
+        .allow_headers([CONTENT_TYPE, HeaderName::from_static("x-requested-with")]);
 
     let api = Router::new()
         .route("/health", get(health_handler))
