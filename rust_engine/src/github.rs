@@ -380,9 +380,16 @@ impl GitHubClient {
             .map(|m| m.stack.iter().map(|s| (*s).to_string()).collect())
             .unwrap_or_else(|| repo.language.iter().cloned().collect());
 
+        let disable_homepage = repo.name.eq_ignore_ascii_case("GameHub");
         let live_url = meta
             .and_then(|m| m.live_url.map(str::to_string))
-            .or_else(|| normalize_url(repo.homepage.as_deref()));
+            .or_else(|| {
+                if disable_homepage {
+                    None
+                } else {
+                    normalize_url(repo.homepage.as_deref())
+                }
+            });
 
         RepoItem {
             id: repo.id,

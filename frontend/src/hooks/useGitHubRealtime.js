@@ -48,7 +48,7 @@ function enrichFallbackRepo(repo) {
     stars: repo.stargazers_count ?? 0,
     forks: repo.forks_count ?? 0,
     htmlUrl: repo.html_url,
-    liveUrl: meta?.liveUrl || normalizeUrl(repo.homepage) || null,
+    liveUrl: meta?.liveUrl || (meta?.disableHomepage ? null : normalizeUrl(repo.homepage)) || null,
     altLiveUrl: meta?.altLiveUrl || null,
     updatedAt: repo.updated_at,
     pushedAt: repo.pushed_at,

@@ -108,7 +108,7 @@ pub static FEATURED_APPS: &[FeaturedMeta] = &[
         accent: "#a855f7",
         tagline: "Full-stack mini-game platform with JWT auth, ranked seasons, quests & PWA.",
         summary: "Full-stack mini-game platform with JWT authentication, quests, ranked seasons, achievements, leaderboards, social gaming, installable PWA support, and an Admin Dashboard.",
-        live_url: Some("https://game-hub-neon-five.vercel.app"),
+        live_url: None,
         alt_live_url: None,
         highlights: &["Ranked Seasons & Quests", "Installable PWA", "Admin Dashboard"],
         stack: &["React", "Node.js", "JavaScript", "PWA", "REST API"],

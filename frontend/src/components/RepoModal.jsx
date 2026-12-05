@@ -3,6 +3,7 @@ import { ExternalLink, GitCommit, Github, Star, X } from 'lucide-react';
 import { useLockBody } from '../hooks/useUi.js';
 import { formatRelativeTime, getLanguageColor } from '../utils/formatters.js';
 import { getAppIcon } from '../utils/ui.js';
+import { LivePreview } from './LivePreview.jsx';
 
 export function RepoModal({ repo, fetchRepoDetail, onClose }) {
   const [detail, setDetail] = useState(null);
@@ -81,6 +82,18 @@ export function RepoModal({ repo, fetchRepoDetail, onClose }) {
         </div>
 
         <div className="modal-body">
+          {view.liveUrl && (
+            <div style={{ marginBottom: 20 }}>
+              <LivePreview
+                url={view.liveUrl}
+                title={view.title}
+                accent={view.accent || '#8b5cf6'}
+                iconName={view.icon}
+                compact
+              />
+            </div>
+          )}
+
           <p>{view.summary || view.description}</p>
 
           <div className="modal-stats">

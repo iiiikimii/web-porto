@@ -268,6 +268,7 @@ export const FALLBACK_FEATURED_META = {
   },
   GameHub: {
     featured: true,
+    disableHomepage: true,
     title: 'GameHub Platform',
     category: 'Web & PWA',
     accent: '#a855f7',
@@ -276,7 +277,6 @@ export const FALLBACK_FEATURED_META = {
     description: 'Full-stack mini-game platform with JWT auth, ranked seasons, quests & PWA.',
     summary:
       'Full-stack mini-game platform with JWT authentication, quests, ranked seasons, achievements, leaderboards, installable PWA support, and Admin Dashboard.',
-    liveUrl: 'https://game-hub-neon-five.vercel.app',
     highlights: ['Ranked Seasons & Quests', 'Installable PWA', 'Admin Dashboard'],
     stack: ['React', 'Node.js', 'JavaScript', 'PWA', 'REST API'],
   },

@@ -18,6 +18,7 @@ import {
 import { CV_DATA } from '../data/portfolioData.js';
 import { formatRelativeTime, getLanguageColor } from '../utils/formatters.js';
 import { getAppGroup, getAppIcon } from '../utils/ui.js';
+import { LivePreview } from './LivePreview.jsx';
 import { Reveal } from './Reveal.jsx';
 
 const CATEGORIES = ['All', 'AI & FinTech', 'Rust & Web', 'IoT & Automation'];
@@ -72,6 +73,16 @@ export function AppsShowcase({
     return featuredApps.filter((app) => getAppGroup(app.category) === activeTab);
   }, [featuredApps, activeTab]);
 
+  const liveFeatured = useMemo(
+    () => visibleFeatured.filter((app) => Boolean(app.liveUrl)),
+    [visibleFeatured],
+  );
+
+  const standardFeatured = useMemo(
+    () => visibleFeatured.filter((app) => !app.liveUrl),
+    [visibleFeatured],
+  );
+
   const filterLanguages = useMemo(() => ['All', ...languages.map((l) => l.name)], [languages]);
 
   useEffect(() => {
@@ -116,8 +127,8 @@ export function AppsShowcase({
             </span>
             <h2 className="section-title">Developed Applications</h2>
             <p className="section-subtitle">
-              Featured systems from my CV alongside live public repositories synced in real
-              time from <span className="mono">@{CV_DATA.githubUsername}</span>.
+              Live deployed applications with real website previews, paired with open-source
+              repositories synced from <span className="mono">@{CV_DATA.githubUsername}</span>.
             </p>
           </div>
 
@@ -151,7 +162,7 @@ export function AppsShowcase({
         </div>
 
         {loading ? (
-          <div className="apps-grid">
+          <div className="apps-grid" style={{ marginTop: 24 }}>
             {[1, 2, 3, 4].map((n) => (
               <div
                 key={n}
@@ -160,48 +171,62 @@ export function AppsShowcase({
               />
             ))}
           </div>
+        ) : visibleFeatured.length === 0 ? (
+          <div className="apps-grid" style={{ marginTop: 24 }}>
+            <div className="card empty-state">
+              <p>No featured projects in this category yet.</p>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setActiveTab('All')}>
+                Show all projects
+              </button>
+            </div>
+          </div>
         ) : (
-          <div className="apps-grid">
-            {visibleFeatured.length === 0 ? (
-              <div className="card empty-state">
-                <p>No featured projects in this category yet.</p>
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setActiveTab('All')}>
-                  Show all projects
-                </button>
-              </div>
-            ) : (
-              visibleFeatured.map((app, idx) => {
-                const Icon = getAppIcon(app.icon);
-                const isWide = activeTab === 'All' && idx === 0;
-                return (
+          <>
+            {liveFeatured.length > 0 && (
+              <div className="live-showcase-grid">
+                {liveFeatured.map((app, idx) => (
                   <Reveal
                     as="article"
                     key={app.id}
-                    delay={Math.min(idx, 5) * 50}
-                    className={`card app-card glow-border ${isWide ? 'is-wide' : ''}`}
+                    delay={idx * 70}
+                    className="card live-app-card glow-border"
                     style={{ '--accent': app.accent }}
                     onMouseMove={handleSpotlight}
                   >
-                    <div className="app-cover">
-                      <div className="app-cover-icon">
-                        <Icon size={24} />
-                      </div>
-                      <div className="app-cover-tags">
-                        <span className="cover-chip">{app.category}</span>
-                        {app.liveUrl && (
-                          <span className="live-tag">
-                            <span className="pulse-dot" style={{ width: 6, height: 6 }} />
-                            Live
-                          </span>
-                        )}
-                      </div>
+                    <div
+                      className="live-preview-trigger"
+                      onClick={() => onSelectRepo(app)}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => e.key === 'Enter' && onSelectRepo(app)}
+                      aria-label={`Inspect ${app.title}`}
+                    >
+                      <LivePreview
+                        url={app.liveUrl}
+                        title={app.title}
+                        accent={app.accent}
+                        iconName={app.icon}
+                      />
                     </div>
 
-                    <div className="app-body">
-                      <h3 className="app-title">{app.title}</h3>
-                      <p className="app-desc">{app.description}</p>
+                    <div className="live-app-content">
+                      <div className="live-app-header">
+                        <span className="role-badge">{app.category}</span>
+                        <span className="app-meta">
+                          <span
+                            className="lang-dot"
+                            style={{ backgroundColor: getLanguageColor(app.language) }}
+                          />
+                          <span>{app.language || 'Project'}</span>
+                          {app.pushedAt && <span>· {formatRelativeTime(app.pushedAt)}</span>}
+                        </span>
+                      </div>
+
+                      <h3 className="live-app-title">{app.title}</h3>
+                      <p className="app-desc">{app.summary || app.description}</p>
+
                       {app.highlights?.length > 0 && (
-                        <div className="chip-row">
+                        <div className="chip-row" style={{ marginTop: 14 }}>
                           {app.highlights.slice(0, 3).map((h) => (
                             <span key={h} className="chip">
                               {h}
@@ -209,37 +234,108 @@ export function AppsShowcase({
                           ))}
                         </div>
                       )}
-                    </div>
 
-                    <div className="app-foot">
-                      <span className="app-meta">
-                        <span
-                          className="lang-dot"
-                          style={{ backgroundColor: getLanguageColor(app.language) }}
-                        />
-                        <span>{app.language || 'Project'}</span>
-                        {app.pushedAt && <span>· {formatRelativeTime(app.pushedAt)}</span>}
-                      </span>
+                      <div className="live-app-footer">
+                        <div className="chip-row">
+                          {(app.stack || []).slice(0, 4).map((tech) => (
+                            <span key={tech} className="chip chip-mono">
+                              {tech}
+                            </span>
+                          ))}
+                        </div>
 
-                      <div className="app-actions">
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm"
-                          onClick={() => onSelectRepo(app)}
-                        >
-                          Details
-                        </button>
-                        {app.liveUrl ? (
+                        <div className="app-actions">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => onSelectRepo(app)}
+                          >
+                            Details
+                          </button>
+                          <a
+                            href={app.htmlUrl}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="btn btn-ghost btn-sm"
+                            aria-label={`${app.title} GitHub repository`}
+                          >
+                            <Github size={13} />
+                          </a>
                           <a
                             href={app.liveUrl}
                             target="_blank"
                             rel="noreferrer"
                             className="btn btn-primary btn-sm"
                           >
-                            Live
+                            Visit Live
                             <ArrowUpRight size={13} />
                           </a>
-                        ) : (
+                        </div>
+                      </div>
+                    </div>
+                  </Reveal>
+                ))}
+              </div>
+            )}
+
+            {standardFeatured.length > 0 && (
+              <div className="apps-grid">
+                {standardFeatured.map((app, idx) => {
+                  const Icon = getAppIcon(app.icon);
+                  return (
+                    <Reveal
+                      as="article"
+                      key={app.id}
+                      delay={Math.min(idx, 5) * 45}
+                      className="card app-card glow-border"
+                      style={{ '--accent': app.accent }}
+                      onMouseMove={handleSpotlight}
+                    >
+                      <div className="app-cover">
+                        <div className="app-cover-orb" aria-hidden="true" />
+                        <div className="app-cover-icon">
+                          <Icon size={24} />
+                        </div>
+                        <div className="app-cover-tags">
+                          <span className="cover-chip">{app.category}</span>
+                          <span className="cover-chip">
+                            <Star size={11} /> {app.stars ?? 0}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="app-body">
+                        <h3 className="app-title">{app.title}</h3>
+                        <p className="app-desc">{app.description}</p>
+                        {app.highlights?.length > 0 && (
+                          <div className="chip-row">
+                            {app.highlights.slice(0, 3).map((h) => (
+                              <span key={h} className="chip">
+                                {h}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="app-foot">
+                        <span className="app-meta">
+                          <span
+                            className="lang-dot"
+                            style={{ backgroundColor: getLanguageColor(app.language) }}
+                          />
+                          <span>{app.language || 'Project'}</span>
+                          {app.pushedAt && <span>· {formatRelativeTime(app.pushedAt)}</span>}
+                        </span>
+
+                        <div className="app-actions">
+                          <button
+                            type="button"
+                            className="btn btn-ghost btn-sm"
+                            onClick={() => onSelectRepo(app)}
+                          >
+                            Details
+                          </button>
                           <a
                             href={app.htmlUrl}
                             target="_blank"
@@ -249,14 +345,14 @@ export function AppsShowcase({
                             <Github size={13} />
                             Repo
                           </a>
-                        )}
+                        </div>
                       </div>
-                    </div>
-                  </Reveal>
-                );
-              })
+                    </Reveal>
+                  );
+                })}
+              </div>
             )}
-          </div>
+          </>
         )}
 
         <div className="explorer">
@@ -264,7 +360,7 @@ export function AppsShowcase({
             <div className="explorer-head">
               <div>
                 <h3>All GitHub Repositories ({filteredRepos.length})</h3>
-                <p>Updated live via Server-Sent Events &amp; GitHub Webhooks.</p>
+                <p>Live repositories from @{CV_DATA.githubUsername} with instant search &amp; filtering.</p>
               </div>
             </div>
 
