@@ -67,7 +67,8 @@ export function useGitHubRealtime() {
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
-  const [connectionMode, setConnectionMode] = useState('connecting'); // live-sse | static-github | reconnecting | offline
+  const [connectionMode, setConnectionMode] = useState('connecting'); // live-sse | live-vercel | static-github | reconnecting | offline
+  const [runtimeName, setRuntimeName] = useState('');
   const [notice, setNotice] = useState(null); // soft, non-blocking info message
   const [liveNotice, setLiveNotice] = useState(null);
   const noticeTimerRef = useRef(null);
@@ -153,19 +154,23 @@ export function useGitHubRealtime() {
     });
   }, [applySnapshot]);
 
-  /** Returns true when the backend is reachable (so SSE can be used). */
+  /** Returns { backendOk, isLocalSse } */
   const loadPortfolio = useCallback(async () => {
     let backendOk = false;
+    let isLocalSse = false;
     try {
       const res = await fetch(`${API_BASE}/api/portfolio`);
       const type = res.headers.get('content-type') || '';
       if (res.ok && type.includes('application/json')) {
         const data = await res.json();
         backendOk = true;
+        isLocalSse = data.runtime === 'rust-axum';
+        if (data.runtime) setRuntimeName(data.runtime);
         applySnapshot(data);
         if (Array.isArray(data.repos) && data.repos.length > 0) {
+          if (!isLocalSse) setConnectionMode('live-vercel');
           setLoading(false);
-          return true;
+          return { backendOk: true, isLocalSse };
         }
       }
     } catch {
@@ -180,7 +185,7 @@ export function useGitHubRealtime() {
       if (!backendOk) setConnectionMode('offline');
     }
     setLoading(false);
-    return backendOk;
+    return { backendOk, isLocalSse };
   }, [applyOfflineFallback, applySnapshot, fetchDirectFromGitHub]);
 
   const triggerManualSync = useCallback(async () => {
@@ -216,10 +221,10 @@ export function useGitHubRealtime() {
     let cancelled = false;
 
     (async () => {
-      const backendReachable = await loadPortfolio();
+      const { backendOk, isLocalSse } = await loadPortfolio();
       if (cancelled) return;
 
-      if (backendReachable && typeof EventSource !== 'undefined') {
+      if (backendOk && isLocalSse && typeof EventSource !== 'undefined') {
         eventSource = new EventSource(`${API_BASE}/api/stream`);
 
         eventSource.addEventListener('connected', () => setConnectionMode('live-sse'));
@@ -228,11 +233,7 @@ export function useGitHubRealtime() {
           try {
             const payload = JSON.parse(ev.data);
             applySnapshot(payload);
-            showToast(
-              payload.source === 'webhook'
-                ? 'Live push received via GitHub Webhook'
-                : 'GitHub repositories updated in real time',
-            );
+            showToast('GitHub repositories updated in real time via Rust SSE');
           } catch {
             // Ignore malformed SSE frame
           }
@@ -242,6 +243,11 @@ export function useGitHubRealtime() {
         eventSource.onerror = () => {
           setConnectionMode((prev) => (prev === 'live-sse' ? 'reconnecting' : prev));
         };
+      } else if (backendOk) {
+        setConnectionMode('live-vercel');
+        fallbackPoll = setInterval(() => {
+          loadPortfolio().catch(() => {});
+        }, 60000);
       } else {
         fallbackPoll = setInterval(() => {
           fetchDirectFromGitHub()
@@ -300,6 +306,7 @@ export function useGitHubRealtime() {
     loading,
     syncing,
     connectionMode,
+    runtimeName,
     notice,
     liveNotice,
     dismissNotice: dismissToast,

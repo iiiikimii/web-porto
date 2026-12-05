@@ -1,0 +1,19 @@
+use rust_engine::GitHubClient;
+use vercel_runtime::{run, service_fn, Body, Error, Request, Response, StatusCode};
+
+#[tokio::main]
+async fn main() -> Result<(), Error> {
+    run(service_fn(handler)).await
+}
+
+async fn handler(_req: Request) -> Result<Response<Body>, Error> {
+    let client = GitHubClient::from_env();
+    let snapshot = client.fetch_portfolio().await;
+    let body = serde_json::to_string(&snapshot)?;
+
+    Ok(Response::builder()
+        .status(StatusCode::OK)
+        .header("content-type", "application/json")
+        .header("cache-control", "no-store")
+        .body(Body::Text(body))?)
+}

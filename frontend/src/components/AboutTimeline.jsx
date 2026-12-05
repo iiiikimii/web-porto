@@ -124,6 +124,37 @@ export function AboutTimeline({ onSelectRepoName }) {
             </div>
           </div>
 
+          <div className="inst-grid" style={{ marginBottom: 32 }}>
+            {CV_DATA.institutionalProjects.map((proj, idx) => (
+              <Reveal
+                as="article"
+                key={proj.repo}
+                delay={idx * 70}
+                className="card card-pad glow-border"
+                style={{ '--accent': proj.accent }}
+              >
+                <div className="tl-head">
+                  <span className="role-badge">{proj.role}</span>
+                  <span className="chip chip-mono">Private Partner</span>
+                </div>
+                <h3 className="tl-title" style={{ marginTop: 14 }}>{proj.title}</h3>
+                <p style={{ fontSize: '0.84rem', color: 'var(--text-subtle)', marginTop: 4 }}>
+                  {proj.org} · <span className="mono">{proj.repo}</span>
+                </p>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginTop: 12 }}>
+                  {proj.description}
+                </p>
+                <div className="chip-row" style={{ marginTop: 16 }}>
+                  {proj.stack.map((tech) => (
+                    <span key={tech} className="chip chip-mono">
+                      {tech}
+                    </span>
+                  ))}
+                </div>
+              </Reveal>
+            ))}
+          </div>
+
           <ul className="timeline">
             {CV_DATA.experiences.map((exp, idx) => (
               <Reveal

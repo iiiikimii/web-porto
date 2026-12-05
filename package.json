@@ -2,16 +2,15 @@
   "name": "kimi-portfolio",
   "version": "1.0.0",
   "private": true,
-  "description": "Full-stack portfolio for Kimi Bashori (@iiiikimii) with React.js (frontend), Node.js/Express (backend), and real-time GitHub SSE & Webhook integration.",
+  "description": "Full-stack portfolio for Kimi Bashori (@iiiikimii) powered by Rust (Vercel Serverless + local Axum) and React.js.",
   "scripts": {
-    "setup": "npm install && npm --prefix backend install && npm --prefix frontend install",
-    "install:all": "npm run setup",
-    "dev": "concurrently -n BACKEND,FRONTEND -c cyan,magenta \"npm --prefix backend run dev\" \"npm --prefix frontend run dev\"",
-    "backend": "npm --prefix backend run dev",
+    "setup": "npm install && npm --prefix frontend install",
+    "dev": "concurrently -n RUST_API,FRONTEND -c yellow,magenta \"npm run backend\" \"npm run frontend\"",
+    "backend": "cargo run --bin local_server",
     "frontend": "npm --prefix frontend run dev",
     "build": "npm --prefix frontend run build",
-    "start": "npm --prefix backend start",
-    "test": "npm --prefix backend test"
+    "start": "cargo run --release --bin local_server",
+    "test": "cargo test"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

@@ -20,7 +20,7 @@ import { formatRelativeTime, getLanguageColor } from '../utils/formatters.js';
 import { getAppGroup, getAppIcon } from '../utils/ui.js';
 import { Reveal } from './Reveal.jsx';
 
-const CATEGORIES = ['All', 'AI & ML', 'IoT', 'Automation', 'Web & Tools'];
+const CATEGORIES = ['All', 'AI & FinTech', 'Rust & Web', 'IoT & Automation'];
 const INITIAL_REPO_LIMIT = 8;
 
 function handleSpotlight(e) {

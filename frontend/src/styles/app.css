@@ -1090,6 +1090,12 @@ select {
 /* =========================================================
    Experience timeline
    ========================================================= */
+.inst-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
 .timeline {
   position: relative;
   display: grid;
@@ -2350,7 +2356,8 @@ a.channel:hover,
   }
 
   .apps-grid,
-  .skills-grid {
+  .skills-grid,
+  .inst-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -2408,6 +2415,7 @@ a.channel:hover,
 
   .apps-grid,
   .skills-grid,
+  .inst-grid,
   .repo-grid,
   .form-row {
     grid-template-columns: 1fr;

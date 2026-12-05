@@ -1,4 +1,6 @@
 const LANGUAGE_COLORS = {
+  Rust: '#dea584',
+  TypeScript: '#3178c6',
   JavaScript: '#f1e05a',
   Python: '#3572A5',
   'Jupyter Notebook': '#DA5B0B',

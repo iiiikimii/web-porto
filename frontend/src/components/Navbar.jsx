@@ -4,7 +4,8 @@ import { CV_DATA } from '../data/portfolioData.js';
 import { useActiveSection, useLockBody } from '../hooks/useUi.js';
 
 const STATUS = {
-  'live-sse': { label: 'Live sync', dot: '' },
+  'live-sse': { label: 'Live Rust SSE', dot: '' },
+  'live-vercel': { label: 'Live Rust API', dot: '' },
   'static-github': { label: 'Live API', dot: '' },
   reconnecting: { label: 'Reconnecting', dot: 'warn' },
   connecting: { label: 'Connecting', dot: 'warn' },

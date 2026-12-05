@@ -1,10 +1,12 @@
 import {
   Bot,
   CalendarCheck,
+  Coins,
   Cpu,
   FolderGit2,
   Gamepad2,
   GitBranch,
+  Globe,
   Kanban,
   Receipt,
   ScanLine,
@@ -14,6 +16,8 @@ import { CV_DATA } from '../data/portfolioData.js';
 
 export const APP_ICONS = {
   'trending-up': TrendingUp,
+  coins: Coins,
+  globe: Globe,
   cpu: Cpu,
   bot: Bot,
   'gamepad-2': Gamepad2,
@@ -30,13 +34,13 @@ export function getAppIcon(name) {
 }
 
 export function getAppGroup(category = '') {
-  if (/AI|Deep|Vision|Learning/i.test(category)) return 'AI & ML';
-  if (/IoT/i.test(category)) return 'IoT';
-  if (/Automation/i.test(category)) return 'Automation';
-  return 'Web & Tools';
+  if (/AI|Vision|Learning/i.test(category)) return 'AI & FinTech';
+  if (/Rust/i.test(category)) return 'Rust & Web';
+  if (/IoT|Automation/i.test(category)) return 'IoT & Automation';
+  return 'Rust & Web';
 }
 
-/** Ordered list of profile photo candidates (custom photo → GitHub API avatar → GitHub CDN). */
+/** Ordered list of profile photo candidates (custom photo -> GitHub API avatar -> GitHub CDN). */
 export function getAvatarSources(profile) {
   const base = import.meta.env.BASE_URL || '/';
   const user = profile?.login || CV_DATA.githubUsername;
