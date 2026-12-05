@@ -1,12 +1,13 @@
+use axum::http::StatusCode;
 use rust_engine::{ErrorResponse, GitHubClient};
-use vercel_runtime::{run, service_fn, Body, Error, Request, Response, StatusCode};
+use vercel_runtime::{run, service_fn, Error, Request, Response, ResponseBody};
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
     run(service_fn(handler)).await
 }
 
-async fn handler(req: Request) -> Result<Response<Body>, Error> {
+async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
     let name = extract_repo_name(&req);
     let Some(repo_name) = name else {
         let err = serde_json::to_string(&ErrorResponse {
@@ -15,7 +16,7 @@ async fn handler(req: Request) -> Result<Response<Body>, Error> {
         return Ok(Response::builder()
             .status(StatusCode::BAD_REQUEST)
             .header("content-type", "application/json")
-            .body(Body::Text(err))?);
+            .body(ResponseBody::from(err))?);
     };
 
     let client = GitHubClient::from_env();
@@ -26,7 +27,7 @@ async fn handler(req: Request) -> Result<Response<Body>, Error> {
                 .status(StatusCode::OK)
                 .header("content-type", "application/json")
                 .header("cache-control", "s-maxage=60, stale-while-revalidate=120")
-                .body(Body::Text(body))?)
+                .body(ResponseBody::from(body))?)
         }
         None => {
             let err = serde_json::to_string(&ErrorResponse {
@@ -35,7 +36,7 @@ async fn handler(req: Request) -> Result<Response<Body>, Error> {
             Ok(Response::builder()
                 .status(StatusCode::NOT_FOUND)
                 .header("content-type", "application/json")
-                .body(Body::Text(err))?)
+                .body(ResponseBody::from(err))?)
         }
     }
 }

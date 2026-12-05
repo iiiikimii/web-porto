@@ -1,14 +1,16 @@
+use axum::http::StatusCode;
+use http_body_util::BodyExt;
 use rust_engine::{validate_contact, ContactRequest, ErrorResponse};
-use vercel_runtime::{run, service_fn, Body, Error, Request, Response, StatusCode};
+use vercel_runtime::{run, service_fn, Error, Request, Response, ResponseBody};
 
 #[tokio::main]
 async fn main() -> Result<(), Error> {
     run(service_fn(handler)).await
 }
 
-async fn handler(req: Request) -> Result<Response<Body>, Error> {
-    let bytes = req.body().as_ref();
-    let payload: ContactRequest = match serde_json::from_slice(bytes) {
+async fn handler(req: Request) -> Result<Response<ResponseBody>, Error> {
+    let bytes = req.into_body().collect().await?.to_bytes();
+    let payload: ContactRequest = match serde_json::from_slice(&bytes) {
         Ok(p) => p,
         Err(_) => {
             let err = serde_json::to_string(&ErrorResponse {
@@ -17,7 +19,7 @@ async fn handler(req: Request) -> Result<Response<Body>, Error> {
             return Ok(Response::builder()
                 .status(StatusCode::BAD_REQUEST)
                 .header("content-type", "application/json")
-                .body(Body::Text(err))?);
+                .body(ResponseBody::from(err))?);
         }
     };
 
@@ -27,14 +29,14 @@ async fn handler(req: Request) -> Result<Response<Body>, Error> {
             Ok(Response::builder()
                 .status(StatusCode::CREATED)
                 .header("content-type", "application/json")
-                .body(Body::Text(body))?)
+                .body(ResponseBody::from(body))?)
         }
         Err(msg) => {
             let err = serde_json::to_string(&ErrorResponse { error: msg })?;
             Ok(Response::builder()
                 .status(StatusCode::BAD_REQUEST)
                 .header("content-type", "application/json")
-                .body(Body::Text(err))?)
+                .body(ResponseBody::from(err))?)
         }
     }
 }
