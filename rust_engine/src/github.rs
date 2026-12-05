@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use reqwest::header::{ACCEPT, AUTHORIZATION, HeaderMap, HeaderValue, USER_AGENT};
+use reqwest::header::{ACCEPT, HeaderMap, HeaderValue, USER_AGENT};
 use serde::Deserialize;
 
 use crate::cv_data::{CV_PROFILE, DEFAULT_USERNAME, FEATURED_APPS, find_featured_meta};
@@ -99,7 +99,6 @@ struct RawReadme {
 pub struct GitHubClient {
     http: reqwest::Client,
     pub username: String,
-    token: String,
 }
 
 impl GitHubClient {
@@ -108,11 +107,10 @@ impl GitHubClient {
             .ok()
             .filter(|s| !s.trim().is_empty())
             .unwrap_or_else(|| DEFAULT_USERNAME.to_string());
-        let token = std::env::var("GITHUB_TOKEN").unwrap_or_default();
-        Self::new(username, token)
+        Self::new(username)
     }
 
-    pub fn new(username: impl Into<String>, token: impl Into<String>) -> Self {
+    pub fn new(username: impl Into<String>) -> Self {
         let mut headers = HeaderMap::new();
         headers.insert(ACCEPT, HeaderValue::from_static("application/vnd.github+json"));
         headers.insert(USER_AGENT, HeaderValue::from_static("kimi-portfolio-rust/1.0"));
@@ -120,13 +118,6 @@ impl GitHubClient {
             "X-GitHub-Api-Version",
             HeaderValue::from_static("2022-11-28"),
         );
-
-        let token = token.into();
-        if !token.trim().is_empty() {
-            if let Ok(val) = HeaderValue::from_str(&format!("Bearer {}", token.trim())) {
-                headers.insert(AUTHORIZATION, val);
-            }
-        }
 
         let http = reqwest::Client::builder()
             .default_headers(headers)
@@ -137,12 +128,7 @@ impl GitHubClient {
         Self {
             http,
             username: username.into(),
-            token,
         }
-    }
-
-    pub fn has_token(&self) -> bool {
-        !self.token.trim().is_empty()
     }
 
     pub fn fallback_profile(&self, repo_count: usize) -> GitHubProfile {
@@ -644,7 +630,7 @@ mod tests {
 
     #[test]
     fn fallback_repos_include_flagship_projects() {
-        let client = GitHubClient::new("iiiikimii", "");
+        let client = GitHubClient::new("iiiikimii");
         let repos = client.fallback_repos();
         assert!(repos.iter().any(|r| r.name == "CryptoWeb" && r.live_url.is_some()));
         assert!(repos.iter().any(|r| r.name == "Prediksi_Saham"));
@@ -653,7 +639,7 @@ mod tests {
 
     #[test]
     fn compute_languages_aggregates_and_ignores_profile_readme() {
-        let client = GitHubClient::new("iiiikimii", "");
+        let client = GitHubClient::new("iiiikimii");
         let mut repos = client.fallback_repos();
         if let Some(first) = repos.first_mut() {
             first.is_profile_readme = true;

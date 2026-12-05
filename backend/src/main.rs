@@ -42,7 +42,7 @@ async fn main() {
     let sync_ms: u64 = std::env::var("SYNC_INTERVAL_MS")
         .ok()
         .and_then(|v| v.parse().ok())
-        .unwrap_or_else(|| if github.has_token() { 30_000 } else { 120_000 });
+        .unwrap_or(120_000);
 
     let (tx, _) = broadcast::channel::<String>(32);
     let state = AppState {

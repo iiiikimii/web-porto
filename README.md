@@ -33,10 +33,10 @@ npm run setup
 *(Dependency Rust akan otomatis di-download oleh `cargo` saat pertama kali dijalankan.)*
 
 ### 2. Konfigurasi `.env` (Opsional)
+Aplikasi sudah berjalan tanpa `.env`. Jika ingin mengubah port atau interval sync:
 ```powershell
 Copy-Item .env.example .env
 ```
-Isi `GITHUB_TOKEN` (opsional) jika ingin menaikkan limit GitHub API dari `60/jam` menjadi `5.000/jam`.
 
 ### 3. Jalankan Rust Backend + React Frontend
 ```bash
@@ -64,4 +64,4 @@ npm run build # Build frontend ke frontend/dist
 3. Vercel otomatis membaca [`vercel.json`](vercel.json):
    - **Frontend**: `npm run build` → `frontend/dist`
    - **Backend**: Semua file di `api/*.rs` dikompilasi oleh Vercel Rust Runtime (`vercel-rust`) menjadi Serverless Functions.
-4. *(Opsional)* Tambahkan Environment Variable `GITHUB_TOKEN` di **Vercel Project Settings → Environment Variables** agar endpoint `/api/portfolio` dan `/api/repo` selalu mendapat kuota 5.000 req/jam.
+4. Klik **Deploy** — tidak perlu Environment Variable tambahan.
