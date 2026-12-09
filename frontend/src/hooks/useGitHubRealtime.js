@@ -170,6 +170,11 @@ export function useGitHubRealtime() {
         applySnapshot(data);
         if (Array.isArray(data.repos) && data.repos.length > 0) {
           if (!isLocalSse) setConnectionMode('live-vercel');
+          if (data.stale) {
+            setNotice(
+              'GitHub API rate limit reached — showing curated CV projects while waiting for reset.',
+            );
+          }
           setLoading(false);
           return { backendOk: true, isLocalSse };
         }
@@ -199,7 +204,12 @@ export function useGitHubRealtime() {
           const data = await res.json();
           if (data.ok !== false && Array.isArray(data.repos) && data.repos.length > 0) {
             applySnapshot(data);
-            showToast('Synced latest repositories from GitHub');
+            setConnectionMode(data.runtime === 'rust-axum' ? 'live-sse' : 'live-vercel');
+            showToast(
+              data.stale
+                ? 'Backend online — GitHub API temporarily rate-limited'
+                : 'Synced latest repositories from GitHub',
+            );
             return;
           }
         }
@@ -207,6 +217,7 @@ export function useGitHubRealtime() {
         // fall through to direct GitHub
       }
       await fetchDirectFromGitHub();
+      setConnectionMode('static-github');
       showToast('Refreshed directly from GitHub');
     } catch {
       applyOfflineFallback();
@@ -248,7 +259,7 @@ export function useGitHubRealtime() {
         setConnectionMode('live-vercel');
         fallbackPoll = setInterval(() => {
           loadPortfolio().catch(() => {});
-        }, 60000);
+        }, 300000);
       } else {
         fallbackPoll = setInterval(() => {
           fetchDirectFromGitHub()

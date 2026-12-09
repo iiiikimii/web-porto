@@ -26,10 +26,17 @@
       ]
     },
     {
-      "source": "/api/(.*)",
+      "source": "/api/(contact|sync)",
       "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },
         { "key": "Cache-Control", "value": "no-store" }
+      ]
+    },
+    {
+      "source": "/api/portfolio",
+      "headers": [
+        { "key": "X-Content-Type-Options", "value": "nosniff" },
+        { "key": "Cache-Control", "value": "s-maxage=300, stale-while-revalidate=600" }
       ]
     }
   ],

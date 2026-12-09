@@ -8,9 +8,9 @@ const STATUS = {
   'live-sse': { label: 'Live Rust SSE', dot: '' },
   'live-vercel': { label: 'Live Rust API', dot: '' },
   'static-github': { label: 'Live API', dot: '' },
-  reconnecting: { label: 'Reconnecting', dot: 'warn' },
+  reconnecting: { label: 'Syncing…', dot: 'warn' },
   connecting: { label: 'Connecting', dot: 'warn' },
-  offline: { label: 'Cached', dot: 'off' },
+  offline: { label: 'Snapshot', dot: 'warn' },
 };
 
 export function Navbar({ theme, onToggleTheme, connectionMode }) {
