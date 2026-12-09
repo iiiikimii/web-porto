@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowUpRight, Menu, Moon, Sun, X } from 'lucide-react';
 import { CV_DATA } from '../data/portfolioData.js';
 import { useActiveSection, useLockBody } from '../hooks/useUi.js';
+import { assetUrl } from '../utils/ui.js';
 
 const STATUS = {
   'live-sse': { label: 'Live Rust SSE', dot: '' },
@@ -12,7 +13,7 @@ const STATUS = {
   offline: { label: 'Cached', dot: 'off' },
 };
 
-export function Navbar({ theme, onToggleTheme, connectionMode, scrolled }) {
+export function Navbar({ theme, onToggleTheme, connectionMode }) {
   const [open, setOpen] = useState(false);
   const active = useActiveSection(['top', ...CV_DATA.navLinks.map((l) => l.id)]);
   const status = STATUS[connectionMode] || STATUS.connecting;
@@ -22,7 +23,7 @@ export function Navbar({ theme, onToggleTheme, connectionMode, scrolled }) {
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => e.key === 'Escape' && setOpen(false);
-    const onResize = () => window.innerWidth > 920 && setOpen(false);
+    const onResize = () => window.innerWidth > 760 && setOpen(false);
     window.addEventListener('keydown', onKey);
     window.addEventListener('resize', onResize);
     return () => {
@@ -32,12 +33,12 @@ export function Navbar({ theme, onToggleTheme, connectionMode, scrolled }) {
   }, [open]);
 
   return (
-    <header className={`nav-wrap ${scrolled ? 'is-scrolled' : ''} ${open ? 'is-open' : ''}`}>
-      <div className="container" style={{ position: 'relative' }}>
+    <header className={`nav-wrap ${open ? 'is-open' : ''}`}>
+      <div className="container" style={{ height: '100%' }}>
         <nav className="nav" aria-label="Primary">
           <a href="#top" className="brand" onClick={() => setOpen(false)}>
-            <span className="brand-mark">KB</span>
-            <span>{CV_DATA.brandHandle}</span>
+            <img src={assetUrl('logo.jpg')} alt="Kimi Bashori logo" className="brand-logo" />
+            <span>{CV_DATA.shortName}</span>
           </a>
 
           <ul className="nav-links">
@@ -56,7 +57,7 @@ export function Navbar({ theme, onToggleTheme, connectionMode, scrolled }) {
 
           <div className="nav-actions">
             <span className="status-pill" title={`GitHub sync: ${status.label} (@${CV_DATA.githubUsername})`}>
-              <span className={`pulse-dot ${status.dot}`} />
+              <span className={`live-dot ${status.dot}`} />
               <span className="status-text">{status.label}</span>
             </span>
             <button
@@ -66,7 +67,7 @@ export function Navbar({ theme, onToggleTheme, connectionMode, scrolled }) {
               aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
               title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
             >
-              {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
             </button>
             <button
               type="button"
@@ -76,7 +77,7 @@ export function Navbar({ theme, onToggleTheme, connectionMode, scrolled }) {
               aria-expanded={open}
               aria-controls="mobile-menu"
             >
-              {open ? <X size={19} /> : <Menu size={19} />}
+              {open ? <X size={17} /> : <Menu size={17} />}
             </button>
           </div>
         </nav>
@@ -92,19 +93,11 @@ export function Navbar({ theme, onToggleTheme, connectionMode, scrolled }) {
                   tabIndex={open ? 0 : -1}
                 >
                   {link.label}
-                  <ArrowUpRight size={16} />
+                  <ArrowUpRight size={15} />
                 </a>
               </li>
             ))}
           </ul>
-          <a
-            href="#contact"
-            className="btn btn-primary"
-            onClick={() => setOpen(false)}
-            tabIndex={open ? 0 : -1}
-          >
-            Let&apos;s work together
-          </a>
         </div>
       </div>
     </header>

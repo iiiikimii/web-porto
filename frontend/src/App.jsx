@@ -1,5 +1,4 @@
 import { useCallback, useState } from 'react';
-import { ArrowUp } from 'lucide-react';
 import { AboutTimeline } from './components/AboutTimeline.jsx';
 import { AppsShowcase } from './components/AppsShowcase.jsx';
 import { ContactSection } from './components/ContactSection.jsx';
@@ -7,16 +6,13 @@ import { HeroBento } from './components/HeroBento.jsx';
 import { Navbar } from './components/Navbar.jsx';
 import { RepoModal } from './components/RepoModal.jsx';
 import { SkillsMatrix } from './components/SkillsMatrix.jsx';
-import { TechMarquee } from './components/TechMarquee.jsx';
 import { ToastBanner } from './components/ToastBanner.jsx';
 import { CV_DATA, FALLBACK_FEATURED_META } from './data/portfolioData.js';
 import { useGitHubRealtime } from './hooks/useGitHubRealtime.js';
 import { useTheme } from './hooks/useTheme.js';
-import { useScrollState } from './hooks/useUi.js';
 
 export function App() {
   const { theme, toggleTheme } = useTheme();
-  const { progress, scrolled } = useScrollState(24);
   const {
     apiBase,
     profile,
@@ -50,7 +46,7 @@ export function App() {
         fullName: `${CV_DATA.githubUsername}/${repoName}`,
         title: meta?.title || repoName,
         category: meta?.category || 'Project',
-        accent: meta?.accent || '#8b5cf6',
+        accent: meta?.accent || '#fafafa',
         description: meta?.description || '',
         summary: meta?.summary || null,
         stack: meta?.stack || [],
@@ -69,18 +65,7 @@ export function App() {
         Skip to content
       </a>
 
-      <div
-        className="scroll-progress"
-        style={{ transform: `scaleX(${progress})` }}
-        aria-hidden="true"
-      />
-
-      <Navbar
-        theme={theme}
-        onToggleTheme={toggleTheme}
-        connectionMode={connectionMode}
-        scrolled={scrolled}
-      />
+      <Navbar theme={theme} onToggleTheme={toggleTheme} connectionMode={connectionMode} />
 
       <main id="main-content">
         <HeroBento
@@ -91,8 +76,6 @@ export function App() {
           syncing={syncing}
           onSync={triggerManualSync}
         />
-
-        <TechMarquee />
 
         <AboutTimeline onSelectRepoName={handleSelectRepoByName} />
 
@@ -114,10 +97,9 @@ export function App() {
 
       <footer className="footer">
         <div className="container footer-inner">
-          <a href="#top" className="brand">
-            <span className="brand-mark">KB</span>
-            <span>{CV_DATA.brandHandle}</span>
-          </a>
+          <span>
+            © {new Date().getFullYear()} {CV_DATA.shortName}
+          </span>
 
           <ul className="footer-links">
             {CV_DATA.navLinks.map((link) => (
@@ -127,24 +109,11 @@ export function App() {
             ))}
           </ul>
 
-          <span className="footer-copy">
-            © {new Date().getFullYear()} {CV_DATA.shortName} ·{' '}
-            <a href={CV_DATA.githubUrl} target="_blank" rel="noreferrer">
-              @{CV_DATA.githubUsername} ↗
-            </a>
-          </span>
+          <a href={CV_DATA.githubUrl} target="_blank" rel="noreferrer">
+            @{CV_DATA.githubUsername} ↗
+          </a>
         </div>
       </footer>
-
-      <button
-        type="button"
-        className={`back-to-top ${scrolled ? 'is-visible' : ''}`}
-        onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-        aria-label="Back to top"
-        title="Back to top"
-      >
-        <ArrowUp size={18} />
-      </button>
 
       <RepoModal
         repo={selectedRepo}

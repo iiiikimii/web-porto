@@ -12,7 +12,6 @@ import {
   Github,
   RefreshCw,
   Search,
-  Sparkles,
   Star,
 } from 'lucide-react';
 import { CV_DATA } from '../data/portfolioData.js';
@@ -23,12 +22,6 @@ import { Reveal } from './Reveal.jsx';
 
 const CATEGORIES = ['All', 'AI & FinTech', 'Rust & Web', 'IoT & Automation'];
 const INITIAL_REPO_LIMIT = 8;
-
-function handleSpotlight(e) {
-  const rect = e.currentTarget.getBoundingClientRect();
-  e.currentTarget.style.setProperty('--mx', `${e.clientX - rect.left}px`);
-  e.currentTarget.style.setProperty('--my', `${e.clientY - rect.top}px`);
-}
 
 function getEventIcon(type) {
   if (type === 'PushEvent') return GitCommit;
@@ -121,31 +114,28 @@ export function AppsShowcase({
       <div className="container">
         <div className="section-head">
           <div>
-            <span className="eyebrow">
-              <Sparkles size={14} />
-              <span>Projects &amp; Live GitHub</span>
-            </span>
-            <h2 className="section-title">Developed Applications</h2>
+            <span className="section-index">03 / Projects</span>
+            <h2 className="section-title">Selected Work &amp; Repositories</h2>
             <p className="section-subtitle">
-              Live deployed applications with real website previews, paired with open-source
-              repositories synced from <span className="mono">@{CV_DATA.githubUsername}</span>.
+              Production deployments with live previews alongside open-source repositories synced
+              from <span className="mono">@{CV_DATA.githubUsername}</span>.
             </p>
           </div>
 
           <button type="button" className="btn btn-ghost btn-sm" onClick={onSync} disabled={syncing}>
-            <RefreshCw size={14} className={syncing ? 'spin' : ''} />
-            <span>{syncing ? 'Syncing…' : 'Refresh GitHub'}</span>
+            <RefreshCw size={13} className={syncing ? 'spin' : ''} />
+            <span>{syncing ? 'Syncing…' : 'Refresh'}</span>
           </button>
         </div>
 
         {notice && (
           <div className="notice" role="status">
-            <AlertCircle size={18} />
+            <AlertCircle size={16} />
             <span>{notice}</span>
           </div>
         )}
 
-        <div className="tabs" role="tablist" aria-label="Filter featured projects by domain">
+        <div className="tabs" role="tablist" aria-label="Filter featured projects">
           {CATEGORIES.map((cat) => (
             <button
               key={cat}
@@ -163,18 +153,14 @@ export function AppsShowcase({
 
         {loading ? (
           <div className="apps-grid" style={{ marginTop: 24 }}>
-            {[1, 2, 3, 4].map((n) => (
-              <div
-                key={n}
-                className={`card skeleton skeleton-card ${n === 1 ? 'is-wide' : ''}`}
-                aria-hidden="true"
-              />
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="skeleton-card" aria-hidden="true" />
             ))}
           </div>
         ) : visibleFeatured.length === 0 ? (
           <div className="apps-grid" style={{ marginTop: 24 }}>
-            <div className="card empty-state">
-              <p>No featured projects in this category yet.</p>
+            <div className="empty-state">
+              <p>No featured projects in this category.</p>
               <button type="button" className="btn btn-ghost btn-sm" onClick={() => setActiveTab('All')}>
                 Show all projects
               </button>
@@ -185,14 +171,7 @@ export function AppsShowcase({
             {liveFeatured.length > 0 && (
               <div className="live-showcase-grid">
                 {liveFeatured.map((app, idx) => (
-                  <Reveal
-                    as="article"
-                    key={app.id}
-                    delay={idx * 70}
-                    className="card live-app-card glow-border"
-                    style={{ '--accent': app.accent }}
-                    onMouseMove={handleSpotlight}
-                  >
+                  <Reveal as="article" key={app.id} delay={idx * 50} className="live-app-card">
                     <div className="live-preview-trigger">
                       <LivePreview
                         url={app.liveUrl}
@@ -205,7 +184,7 @@ export function AppsShowcase({
 
                     <div className="live-app-content">
                       <div className="live-app-header">
-                        <span className="role-badge">{app.category}</span>
+                        <span className="chip chip-mono">{app.category}</span>
                         <span className="app-meta">
                           <span
                             className="lang-dot"
@@ -218,16 +197,6 @@ export function AppsShowcase({
 
                       <h3 className="live-app-title">{app.title}</h3>
                       <p className="app-desc">{app.summary || app.description}</p>
-
-                      {app.highlights?.length > 0 && (
-                        <div className="chip-row" style={{ marginTop: 14 }}>
-                          {app.highlights.slice(0, 3).map((h) => (
-                            <span key={h} className="chip">
-                              {h}
-                            </span>
-                          ))}
-                        </div>
-                      )}
 
                       <div className="live-app-footer">
                         <div className="chip-row">
@@ -251,7 +220,7 @@ export function AppsShowcase({
                             target="_blank"
                             rel="noreferrer"
                             className="btn btn-ghost btn-sm"
-                            aria-label={`${app.title} GitHub repository`}
+                            aria-label={`${app.title} repository`}
                           >
                             <Github size={13} />
                           </a>
@@ -280,30 +249,22 @@ export function AppsShowcase({
                     <Reveal
                       as="article"
                       key={app.id}
-                      delay={Math.min(idx, 5) * 45}
-                      className="card app-card glow-border"
-                      style={{ '--accent': app.accent }}
-                      onMouseMove={handleSpotlight}
+                      delay={Math.min(idx, 5) * 35}
+                      className="project-card"
                     >
-                      <div className="app-cover">
-                        <div className="app-cover-orb" aria-hidden="true" />
-                        <div className="app-cover-icon">
-                          <Icon size={24} />
-                        </div>
-                        <div className="app-cover-tags">
-                          <span className="cover-chip">{app.category}</span>
-                          <span className="cover-chip">
-                            <Star size={11} /> {app.stars ?? 0}
+                      <div>
+                        <div className="project-card-top">
+                          <span className="project-icon">
+                            <Icon size={17} />
                           </span>
+                          <span className="project-cat">{app.category}</span>
                         </div>
-                      </div>
 
-                      <div className="app-body">
-                        <h3 className="app-title">{app.title}</h3>
+                        <h3 className="project-title">{app.title}</h3>
                         <p className="app-desc">{app.description}</p>
                         {app.highlights?.length > 0 && (
-                          <div className="chip-row">
-                            {app.highlights.slice(0, 3).map((h) => (
+                          <div className="chip-row" style={{ marginTop: 12 }}>
+                            {app.highlights.slice(0, 2).map((h) => (
                               <span key={h} className="chip">
                                 {h}
                               </span>
@@ -312,7 +273,7 @@ export function AppsShowcase({
                         )}
                       </div>
 
-                      <div className="app-foot">
+                      <div className="project-foot">
                         <span className="app-meta">
                           <span
                             className="lang-dot"
@@ -350,20 +311,18 @@ export function AppsShowcase({
         )}
 
         <div className="explorer">
-          <div className="card explorer-panel">
+          <div className="explorer-panel">
             <div className="explorer-head">
-              <div>
-                <h3>All GitHub Repositories ({filteredRepos.length})</h3>
-                <p>Live repositories from @{CV_DATA.githubUsername} with instant search &amp; filtering.</p>
-              </div>
+              <h3>All Repositories ({filteredRepos.length})</h3>
+              <p>Click any repository to inspect recent commits and README.</p>
             </div>
 
             <div className="toolbar">
               <div className="field-shell search-shell">
-                <Search size={16} />
+                <Search size={15} />
                 <input
                   type="search"
-                  placeholder="Search repositories by name, stack, or description…"
+                  placeholder="Filter by name, stack, or description…"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   aria-label="Search GitHub repositories"
@@ -409,9 +368,9 @@ export function AppsShowcase({
               </div>
             </div>
 
-            <div className="repo-grid">
+            <div className="repo-table">
               {displayedRepos.length === 0 ? (
-                <div className="empty-state">
+                <div className="empty-state" style={{ marginTop: 12 }}>
                   <p>No repositories matched your search or language filter.</p>
                   <button
                     type="button"
@@ -429,21 +388,19 @@ export function AppsShowcase({
                   <button
                     key={repo.id}
                     type="button"
-                    className="repo-card"
+                    className="repo-row"
                     onClick={() => onSelectRepo(repo)}
                   >
-                    <div>
-                      <div className="repo-top">
-                        <span className="repo-name">
-                          <FolderGit2 size={15} />
-                          <span>{repo.name}</span>
-                        </span>
+                    <div className="repo-row-main">
+                      <div className="repo-row-title">
+                        <FolderGit2 size={14} />
+                        <span>{repo.name}</span>
                         {repo.liveUrl && <span className="live-tag">Live</span>}
                       </div>
-                      <p className="repo-desc">{repo.description}</p>
+                      <p className="repo-row-desc">{repo.description}</p>
                     </div>
 
-                    <div className="repo-meta">
+                    <div className="repo-row-meta">
                       {repo.language && (
                         <span>
                           <span
@@ -475,12 +432,12 @@ export function AppsShowcase({
                 >
                   {showAllRepos ? (
                     <>
-                      <ChevronUp size={15} />
+                      <ChevronUp size={14} />
                       Show fewer
                     </>
                   ) : (
                     <>
-                      <ChevronDown size={15} />
+                      <ChevronDown size={14} />
                       Show all {filteredRepos.length} repositories
                     </>
                   )}
@@ -489,16 +446,16 @@ export function AppsShowcase({
             )}
           </div>
 
-          <aside className="card activity-panel">
+          <aside className="activity-panel">
             <h3>
-              <span className="pulse-dot" />
-              <span>Real-Time Activity</span>
+              <span className="live-dot" />
+              <span>Recent Activity</span>
             </h3>
-            <p>Recent public pushes &amp; events on @{CV_DATA.githubUsername}.</p>
+            <p>Latest public events on @{CV_DATA.githubUsername}.</p>
 
             <ul className="activity-list">
               {activity.length === 0 ? (
-                <li className="muted-text" style={{ paddingTop: 8 }}>
+                <li className="muted-text" style={{ paddingTop: 10 }}>
                   No recent public events available right now.
                 </li>
               ) : (
@@ -507,7 +464,7 @@ export function AppsShowcase({
                   return (
                     <li key={ev.id} className="activity-item">
                       <span className="activity-icon">
-                        <EvIcon size={14} />
+                        <EvIcon size={13} />
                       </span>
                       <div style={{ minWidth: 0 }}>
                         <div className="activity-repo">{ev.repo}</div>

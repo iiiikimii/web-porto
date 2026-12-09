@@ -1,15 +1,5 @@
 import { useState } from 'react';
-import {
-  AlertCircle,
-  Check,
-  CheckCircle2,
-  Copy,
-  Github,
-  Mail,
-  MapPin,
-  Phone,
-  Send,
-} from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, Copy, Send } from 'lucide-react';
 import { CV_DATA } from '../data/portfolioData.js';
 import { Reveal } from './Reveal.jsx';
 
@@ -58,7 +48,7 @@ export function ContactSection({ apiBase }) {
       window.location.href = mailto;
       setStatus({
         type: 'ok',
-        text: 'Backend unavailable in static mode — opened your email client directly.',
+        text: 'Opened your email client directly.',
       });
     } finally {
       setSubmitting(false);
@@ -70,86 +60,63 @@ export function ContactSection({ apiBase }) {
       <div className="container">
         <div className="section-head">
           <div>
-            <span className="eyebrow">
-              <Mail size={14} />
-              <span>Contact</span>
-            </span>
-            <h2 className="section-title">Let&apos;s Build Something Together</h2>
+            <span className="section-index">05 / Contact</span>
+            <h2 className="section-title">Get in Touch</h2>
             <p className="section-subtitle">
-              Open to software engineering internships, full-stack projects, IoT collaborations,
-              and project management roles.
+              Open to software engineering internships, full-stack projects, IoT builds, and
+              technical project management roles.
             </p>
           </div>
         </div>
 
         <div className="contact-grid">
-          <Reveal className="card contact-cta glow-border">
-            <div>
-              <h3>Have a project or role in mind?</h3>
-              <p>
-                Reach out directly through any channel below or send a quick message using the
-                form.
-              </p>
-            </div>
-
+          <Reveal>
             <ul className="channel-list">
-              <li className="channel">
-                <span className="icon-chip">
-                  <Mail size={17} />
-                </span>
-                <a href={`mailto:${CV_DATA.email}`} className="channel-body">
+              <li className="channel-row">
+                <div>
                   <div className="channel-label">Email</div>
-                  <div className="channel-value">{CV_DATA.email}</div>
-                </a>
+                  <a href={`mailto:${CV_DATA.email}`} className="channel-value">
+                    {CV_DATA.email}
+                  </a>
+                </div>
                 <button
                   type="button"
                   className="icon-btn"
-                  style={{ width: 34, height: 34, borderRadius: 9 }}
                   onClick={() => copyValue('email', CV_DATA.email)}
                   aria-label="Copy email address"
-                  title="Copy email"
                 >
-                  {copied === 'email' ? <Check size={15} color="#22c55e" /> : <Copy size={15} />}
+                  {copied === 'email' ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
                 </button>
               </li>
 
-              <li className="channel">
-                <span className="icon-chip" style={{ '--accent': '#22d3ee' }}>
-                  <Phone size={17} />
-                </span>
-                <a href={`tel:${CV_DATA.phone}`} className="channel-body">
+              <li className="channel-row">
+                <div>
                   <div className="channel-label">Phone / WhatsApp</div>
-                  <div className="channel-value">{CV_DATA.phone}</div>
-                </a>
+                  <a href={`tel:${CV_DATA.phone}`} className="channel-value">
+                    {CV_DATA.phone}
+                  </a>
+                </div>
                 <button
                   type="button"
                   className="icon-btn"
-                  style={{ width: 34, height: 34, borderRadius: 9 }}
                   onClick={() => copyValue('phone', CV_DATA.phone)}
                   aria-label="Copy phone number"
-                  title="Copy phone"
                 >
-                  {copied === 'phone' ? <Check size={15} color="#22c55e" /> : <Copy size={15} />}
+                  {copied === 'phone' ? <Check size={14} color="#10b981" /> : <Copy size={14} />}
                 </button>
               </li>
 
-              <li>
-                <a href={CV_DATA.githubUrl} target="_blank" rel="noreferrer" className="channel">
-                  <span className="icon-chip" style={{ '--accent': '#a855f7' }}>
-                    <Github size={17} />
-                  </span>
-                  <div className="channel-body">
-                    <div className="channel-label">GitHub</div>
-                    <div className="channel-value">github.com/{CV_DATA.githubUsername}</div>
-                  </div>
-                </a>
+              <li className="channel-row">
+                <div>
+                  <div className="channel-label">GitHub</div>
+                  <a href={CV_DATA.githubUrl} target="_blank" rel="noreferrer" className="channel-value">
+                    github.com/{CV_DATA.githubUsername} ↗
+                  </a>
+                </div>
               </li>
 
-              <li className="channel">
-                <span className="icon-chip" style={{ '--accent': '#22c55e' }}>
-                  <MapPin size={17} />
-                </span>
-                <div className="channel-body">
+              <li className="channel-row">
+                <div>
                   <div className="channel-label">Location</div>
                   <div className="channel-value">{CV_DATA.location}, Indonesia</div>
                 </div>
@@ -157,12 +124,11 @@ export function ContactSection({ apiBase }) {
             </ul>
           </Reveal>
 
-          <Reveal delay={80}>
-            <form className="card contact-form glow-border" onSubmit={handleSubmit}>
-              <h3>Send a Message</h3>
+          <Reveal delay={60}>
+            <form className="contact-form" onSubmit={handleSubmit}>
               <div className="form-row">
                 <div className="field">
-                  <label htmlFor="contact-name">Your Name</label>
+                  <label htmlFor="contact-name">Name</label>
                   <input
                     id="contact-name"
                     type="text"
@@ -193,7 +159,7 @@ export function ContactSection({ apiBase }) {
                   type="text"
                   value={form.subject}
                   onChange={(e) => setForm({ ...form, subject: e.target.value })}
-                  placeholder="Engineering Opportunity / Project Collaboration"
+                  placeholder="Project / Internship Opportunity"
                 />
               </div>
 
@@ -210,24 +176,21 @@ export function ContactSection({ apiBase }) {
                 />
                 <div className="field-hint">
                   {form.message.length < 10
-                    ? `${10 - form.message.length} more characters required`
-                    : `${form.message.length} characters`}
+                    ? `${10 - form.message.length} more chars`
+                    : `${form.message.length} chars`}
                 </div>
               </div>
 
               {status.text && (
-                <div
-                  className={`form-feedback ${status.type === 'ok' ? 'ok' : 'err'}`}
-                  role="status"
-                >
-                  {status.type === 'ok' ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
+                <div className={`form-feedback ${status.type === 'ok' ? 'ok' : 'err'}`} role="status">
+                  {status.type === 'ok' ? <CheckCircle2 size={16} /> : <AlertCircle size={16} />}
                   <span>{status.text}</span>
                 </div>
               )}
 
               <div>
                 <button type="submit" className="btn btn-primary" disabled={submitting}>
-                  <Send size={16} />
+                  <Send size={14} />
                   <span>{submitting ? 'Sending…' : 'Send Message'}</span>
                 </button>
               </div>
