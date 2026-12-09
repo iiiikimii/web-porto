@@ -7,6 +7,10 @@ import {
 
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
 
+function withTimeout(ms) {
+  return typeof AbortSignal?.timeout === 'function' ? AbortSignal.timeout(ms) : undefined;
+}
+
 function normalizeUrl(raw) {
   if (!raw || typeof raw !== 'string') return null;
   const trimmed = raw.trim();
@@ -57,20 +61,20 @@ function enrichFallbackRepo(repo) {
 }
 
 /**
- * Connects to the Node.js backend via REST + Server-Sent Events (SSE) for real-time
- * GitHub updates. Falls back to direct GitHub REST polling, then to the curated CV showcase.
+ * Connects to the Rust backend (Axum SSE locally, Vercel Serverless in production),
+ * falling back cleanly to direct GitHub REST API or curated CV snapshot without ever stalling.
  */
 export function useGitHubRealtime() {
   const [profile, setProfile] = useState(null);
-  const [repos, setRepos] = useState([]);
-  const [languages, setLanguages] = useState([]);
+  const [repos, setRepos] = useState(() => buildOfflineFallbackRepos());
+  const [languages, setLanguages] = useState(() => computeLanguages(buildOfflineFallbackRepos()));
   const [activity, setActivity] = useState([]);
   const [lastSyncedAt, setLastSyncedAt] = useState(null);
   const [loading, setLoading] = useState(true);
   const [syncing, setSyncing] = useState(false);
-  const [connectionMode, setConnectionMode] = useState('connecting'); // live-sse | live-vercel | static-github | reconnecting | offline
+  const [connectionMode, setConnectionMode] = useState('connecting'); // live-sse | live-vercel | static-github | offline
   const [runtimeName, setRuntimeName] = useState('');
-  const [notice, setNotice] = useState(null); // soft, non-blocking info message
+  const [notice, setNotice] = useState(null);
   const [liveNotice, setLiveNotice] = useState(null);
   const noticeTimerRef = useRef(null);
 
@@ -84,7 +88,6 @@ export function useGitHubRealtime() {
 
   const applySnapshot = useCallback((data) => {
     if (data.profile) {
-      // Never replace a real profile with a fallback one
       setProfile((prev) => (data.profile.fallback && prev && !prev.fallback ? prev : data.profile));
     }
     if (Array.isArray(data.repos) && data.repos.length > 0) {
@@ -109,10 +112,13 @@ export function useGitHubRealtime() {
 
   const fetchDirectFromGitHub = useCallback(async () => {
     const username = CV_DATA.githubUsername;
+    const signal = withTimeout(6000);
     const [uRes, rRes, eRes] = await Promise.all([
-      fetch(`https://api.github.com/users/${username}`),
-      fetch(`https://api.github.com/users/${username}/repos?sort=updated&per_page=100&type=owner`),
-      fetch(`https://api.github.com/users/${username}/events/public?per_page=15`),
+      fetch(`https://api.github.com/users/${username}`, { signal }),
+      fetch(`https://api.github.com/users/${username}/repos?sort=updated&per_page=100&type=owner`, {
+        signal,
+      }),
+      fetch(`https://api.github.com/users/${username}/events/public?per_page=15`, { signal }),
     ]);
 
     if (!uRes.ok || !rRes.ok) {
@@ -155,12 +161,11 @@ export function useGitHubRealtime() {
     });
   }, [applySnapshot]);
 
-  /** Returns { backendOk, isLocalSse } */
   const loadPortfolio = useCallback(async () => {
     let backendOk = false;
     let isLocalSse = false;
     try {
-      const res = await fetch(`${API_BASE}/api/portfolio`);
+      const res = await fetch(`${API_BASE}/api/portfolio`, { signal: withTimeout(6000) });
       const type = res.headers.get('content-type') || '';
       if (res.ok && type.includes('application/json')) {
         const data = await res.json();
@@ -169,7 +174,7 @@ export function useGitHubRealtime() {
         if (data.runtime) setRuntimeName(data.runtime);
         applySnapshot(data);
         if (Array.isArray(data.repos) && data.repos.length > 0) {
-          if (!isLocalSse) setConnectionMode('live-vercel');
+          setConnectionMode(isLocalSse ? 'live-sse' : 'live-vercel');
           if (data.stale) {
             setNotice(
               'GitHub API rate limit reached — showing curated CV projects while waiting for reset.',
@@ -180,15 +185,15 @@ export function useGitHubRealtime() {
         }
       }
     } catch {
-      // Backend unreachable — continue with direct GitHub fallback
+      // Backend unreachable or timed out — continue with direct GitHub fallback
     }
 
     try {
       await fetchDirectFromGitHub();
-      if (!backendOk) setConnectionMode('static-github');
+      setConnectionMode(backendOk ? 'live-vercel' : 'static-github');
     } catch {
       applyOfflineFallback();
-      if (!backendOk) setConnectionMode('offline');
+      setConnectionMode(backendOk ? 'live-vercel' : 'offline');
     }
     setLoading(false);
     return { backendOk, isLocalSse };
@@ -198,7 +203,10 @@ export function useGitHubRealtime() {
     setSyncing(true);
     try {
       try {
-        const res = await fetch(`${API_BASE}/api/github/sync`, { method: 'POST' });
+        const res = await fetch(`${API_BASE}/api/github/sync`, {
+          method: 'POST',
+          signal: withTimeout(8000),
+        });
         const type = res.headers.get('content-type') || '';
         if (res.ok && type.includes('application/json')) {
           const data = await res.json();
@@ -221,6 +229,7 @@ export function useGitHubRealtime() {
       showToast('Refreshed directly from GitHub');
     } catch {
       applyOfflineFallback();
+      setConnectionMode('offline');
       showToast('GitHub is rate-limited right now — try again in a few minutes');
     } finally {
       setSyncing(false);
@@ -230,6 +239,7 @@ export function useGitHubRealtime() {
   useEffect(() => {
     let eventSource = null;
     let fallbackPoll = null;
+    let sseWatchdog = null;
     let cancelled = false;
 
     (async () => {
@@ -238,8 +248,20 @@ export function useGitHubRealtime() {
 
       if (backendOk && isLocalSse && typeof EventSource !== 'undefined') {
         eventSource = new EventSource(`${API_BASE}/api/stream`);
+        let sseOpened = false;
 
-        eventSource.addEventListener('connected', () => setConnectionMode('live-sse'));
+        sseWatchdog = setTimeout(() => {
+          if (!sseOpened && !cancelled) {
+            eventSource?.close();
+            setConnectionMode('live-vercel');
+          }
+        }, 4000);
+
+        eventSource.addEventListener('connected', () => {
+          sseOpened = true;
+          clearTimeout(sseWatchdog);
+          setConnectionMode('live-sse');
+        });
 
         eventSource.addEventListener('github:update', (ev) => {
           try {
@@ -251,9 +273,19 @@ export function useGitHubRealtime() {
           }
         });
 
-        eventSource.onopen = () => setConnectionMode('live-sse');
+        eventSource.onopen = () => {
+          sseOpened = true;
+          clearTimeout(sseWatchdog);
+          setConnectionMode('live-sse');
+        };
+
         eventSource.onerror = () => {
-          setConnectionMode((prev) => (prev === 'live-sse' ? 'reconnecting' : prev));
+          if (!sseOpened) {
+            eventSource?.close();
+            setConnectionMode('live-vercel');
+          } else {
+            setConnectionMode('reconnecting');
+          }
         };
       } else if (backendOk) {
         setConnectionMode('live-vercel');
@@ -271,6 +303,7 @@ export function useGitHubRealtime() {
 
     return () => {
       cancelled = true;
+      clearTimeout(sseWatchdog);
       eventSource?.close();
       if (fallbackPoll) clearInterval(fallbackPoll);
       if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
@@ -279,17 +312,23 @@ export function useGitHubRealtime() {
 
   const fetchRepoDetail = useCallback(async (repoName) => {
     try {
-      const res = await fetch(`${API_BASE}/api/github/repos/${encodeURIComponent(repoName)}`);
+      const res = await fetch(`${API_BASE}/api/github/repos/${encodeURIComponent(repoName)}`, {
+        signal: withTimeout(6000),
+      });
       const type = res.headers.get('content-type') || '';
       if (res.ok && type.includes('application/json')) return await res.json();
     } catch {
       // Fallback below
     }
 
+    const signal = withTimeout(6000);
     const [rRes, cRes] = await Promise.all([
-      fetch(`https://api.github.com/repos/${CV_DATA.githubUsername}/${encodeURIComponent(repoName)}`),
+      fetch(`https://api.github.com/repos/${CV_DATA.githubUsername}/${encodeURIComponent(repoName)}`, {
+        signal,
+      }),
       fetch(
         `https://api.github.com/repos/${CV_DATA.githubUsername}/${encodeURIComponent(repoName)}/commits?per_page=6`,
+        { signal },
       ),
     ]);
     if (!rRes.ok) throw new Error('Commit history is unavailable right now (GitHub rate limit).');
