@@ -259,8 +259,7 @@ fn load_dotenv() {
             let key = k.trim();
             let val = v.trim().trim_matches('"').trim_matches('\'');
             if std::env::var_os(key).is_none() {
-                // SAFETY: called once at startup before spawning any worker threads
-                unsafe { std::env::set_var(key, val) };
+                std::env::set_var(key, val);
             }
         }
     }
