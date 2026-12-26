@@ -118,17 +118,17 @@ export const CV_DATA = {
     },
     {
       role: 'ML & Rust Full-Stack Builder',
-      title: 'IDX Stock Forecasting & IndodaxPulse Rust Crypto Terminals',
+      title: 'EditPDF (WASM), IndodaxPulse, IDX Stock AI & kimi.dev',
       organization: 'Production Apps · Vercel',
       period: '2026',
       accent: '#0ea5e9',
-      repoName: 'CryptoWeb',
-      liveUrl: 'https://crypto-web-swart.vercel.app',
+      repoName: 'editPDF',
+      liveUrl: 'https://edit-pdf-kappa.vercel.app',
       bullets: [
-        'Engineered IndodaxPulse (CryptoWeb) with native Rust Vercel Serverless Functions (Tokio parallel engine + 7 technical indicators + Top 6 buy screener) analyzing 430+ live IDR pairs.',
-        'Built Prediksi Saham BEI (prediksi-saham.vercel.app) using TensorFlow/Keras RNN models across 167 IDX stocks for Multi-Day Swing and 5-Minute Intraday Scalping.',
+        'Shipped EditPDF (edit-pdf-kappa.vercel.app) with an in-browser Rust + WebAssembly (lopdf) engine, Next.js 15, and IndexedDB local-first storage.',
+        'Engineered IndodaxPulse (CryptoWeb) with native Rust Vercel Serverless Functions (Tokio, Live Whale Order Tape, Telegram alerts) analyzing 430+ live IDR pairs alongside Prediksi Saham BEI (167 IDX stocks).',
       ],
-      tags: ['Rust', 'Tokio', 'Python', 'TensorFlow/Keras', 'TypeScript', 'Vercel Serverless'],
+      tags: ['Rust', 'WebAssembly', 'Next.js 15', 'Tokio', 'TensorFlow/Keras', 'Vercel'],
     },
     {
       role: 'IoT & Backend Developer',
@@ -168,7 +168,7 @@ export const CV_DATA = {
       title: 'Web, Rust & Mobile',
       icon: 'globe',
       accent: '#0ea5e9',
-      items: ['React 19', 'Vue.js', 'Axum / Tokio', 'Node.js / Express', 'Flutter / Flame', 'Tailwind CSS', 'Vite', 'Vercel Serverless'],
+      items: ['Next.js 15', 'React 19', 'Vue.js', 'Rust WASM (lopdf)', 'Axum / Tokio', 'Node.js / Express', 'Flutter / Flame', 'Vercel Serverless'],
     },
     {
       title: 'Databases & Messaging',
@@ -198,6 +198,34 @@ export const CV_DATA = {
 };
 
 export const FALLBACK_FEATURED_META = {
+  editPDF: {
+    featured: true,
+    title: 'EditPDF — Browser-First PDF Studio',
+    category: 'Rust & WebAssembly',
+    accent: '#ec4899',
+    icon: 'file-text',
+    language: 'JavaScript',
+    description: 'Browser-first PDF editor powered by Rust + WebAssembly (lopdf) and Next.js 15.',
+    summary:
+      'Free web-based Adobe Acrobat alternative powered by an in-browser Rust + WebAssembly (lopdf, wasm-bindgen) PDF engine and Next.js 15. Features Direct PDF Canvas editing, Document Mode, .docx/Markdown/Image conversion, and IndexedDB local-first storage.',
+    liveUrl: 'https://edit-pdf-kappa.vercel.app',
+    highlights: ['Rust + WASM (lopdf)', 'Next.js 15 + React 19', 'Local-First IndexedDB'],
+    stack: ['Rust', 'WebAssembly', 'Next.js 15', 'React 19', 'TypeScript', 'Tailwind CSS 4', 'PDF.js'],
+  },
+  CryptoWeb: {
+    featured: true,
+    title: 'IndodaxPulse — CryptoWeb Terminal',
+    category: 'Rust & FinTech',
+    accent: '#0ea5e9',
+    icon: 'coins',
+    language: 'TypeScript',
+    description: 'Real-time crypto terminal pulling 430+ live IDR coins via Rust Serverless & Telegram alerts.',
+    summary:
+      'Real-time crypto analysis, scalping, paper trading simulator & news terminal pulling 430+ live IDR coins from Indodax via native Rust Vercel Serverless Functions (Tokio, Live Whale Order Tape, Multi-Timeframe Radar, and Telegram alerts).',
+    liveUrl: 'https://crypto-web-swart.vercel.app',
+    highlights: ['Rust Serverless Engine', '430+ Live IDR Coins', 'Whale Tape & Telegram Bot'],
+    stack: ['Rust', 'Tokio', 'TypeScript', 'React', 'Lightweight Charts', 'Telegram Bot', 'Vercel'],
+  },
   Prediksi_Saham: {
     featured: true,
     title: 'Prediksi Saham BEI (IDX Terminal)',
@@ -207,29 +235,15 @@ export const FALLBACK_FEATURED_META = {
     language: 'Jupyter Notebook',
     description: 'Deep learning stock forecasting & confluence terminal covering 167 IDX issuers.',
     summary:
-      'Deep learning stock forecasting & technical confluence terminal covering 167 Indonesian Stock Exchange (BEI/IDX) issuers. Supports Multi-Day Swing Trading (H+1 to H+31) and 5-Minute Intraday Scalping (+5m to +60m).',
+      'Deep learning stock forecasting & technical confluence terminal covering 167 Indonesian Stock Exchange (BEI/IDX) issuers with automated daily prediction updates. Supports Multi-Day Swing Trading and 5-Minute Intraday Scalping.',
     liveUrl: 'https://prediksi-saham.vercel.app',
     altLiveUrl: 'https://prediksisahamkimi.vercel.app',
-    highlights: ['167 IDX Issuers', 'Swing + Intraday Scalping', 'TensorFlow / Keras RNN'],
+    highlights: ['167 IDX Issuers', 'Daily Auto Predictions', 'Swing + Intraday Scalping'],
     stack: ['Python', 'TensorFlow', 'Keras', 'Node.js', 'Express', 'Chart.js', 'Vercel'],
-  },
-  CryptoWeb: {
-    featured: true,
-    title: 'IndodaxPulse — CryptoWeb Terminal',
-    category: 'Rust & FinTech',
-    accent: '#0ea5e9',
-    icon: 'coins',
-    language: 'Rust',
-    description: 'Real-time crypto analysis & paper trading pulling 430+ live IDR coins via Rust.',
-    summary:
-      'Real-time crypto analysis, scalping, paper trading simulator, and official news terminal pulling 430+ live IDR coins from Indodax via native Rust Vercel Serverless Functions (Tokio + 7 indicators).',
-    liveUrl: 'https://crypto-web-swart.vercel.app',
-    highlights: ['Rust Serverless Engine', '430+ Live IDR Coins', '7 Technical Indicators'],
-    stack: ['Rust', 'Tokio', 'TypeScript', 'React', 'Tailwind CSS', 'Lightweight Charts', 'Vercel'],
   },
   'web-porto': {
     featured: true,
-    title: 'Interactive CV & Portfolio (Rust + React)',
+    title: 'kimi.dev — Interactive CV & Portfolio',
     category: 'Full-Stack & Rust',
     accent: '#8b5cf6',
     icon: 'globe',
@@ -237,8 +251,35 @@ export const FALLBACK_FEATURED_META = {
     description: 'Portfolio & interactive CV powered by Rust serverless APIs and live GitHub sync.',
     summary:
       'Full-stack portfolio and interactive CV built with React.js and a Rust backend (Axum locally, Vercel Rust Serverless Functions in production) synced live with @iiiikimii.',
-    highlights: ['Rust Serverless Backend', 'Live GitHub Telemetry', 'Dark/Light Design'],
+    liveUrl: 'https://web-porto-henna-eta.vercel.app',
+    highlights: ['Rust Serverless Backend', 'Live GitHub Telemetry', 'Swiss Editorial UI'],
     stack: ['Rust', 'Axum', 'React', 'Vite', 'Vercel Serverless'],
+  },
+  cleanSSD: {
+    featured: true,
+    title: 'cleanSSD — Windows Storage Optimizer',
+    category: 'Systems & Tooling',
+    accent: '#38bdf8',
+    icon: 'hard-drive',
+    language: 'PowerShell',
+    description: 'Automated PowerShell utility for reclaiming Windows SSD space safely.',
+    summary:
+      'Windows PowerShell maintenance and SSD cleanup utility built to inspect disk usage, clear safe temporary/cache artifacts, and optimize local developer storage.',
+    highlights: ['PowerShell Automation', 'SSD Cleanup', 'Developer Utility'],
+    stack: ['PowerShell', 'Windows CLI'],
+  },
+  cobawebsewa: {
+    featured: true,
+    title: 'Web Sewa — Rental Showcase',
+    category: 'Web Application',
+    accent: '#f97316',
+    icon: 'globe',
+    language: 'HTML',
+    description: 'Responsive rental service landing & catalog prototype.',
+    summary:
+      'Modern HTML/CSS web prototype for a rental service catalog featuring clean layout structure and responsive booking inquiry flow.',
+    highlights: ['Responsive Layout', 'Catalog UI', 'Fast Static Web'],
+    stack: ['HTML', 'CSS', 'Web UI'],
   },
   RFIDxIoT: {
     featured: true,

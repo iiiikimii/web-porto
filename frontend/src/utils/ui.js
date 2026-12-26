@@ -3,10 +3,12 @@ import {
   CalendarCheck,
   Coins,
   Cpu,
+  FileText,
   FolderGit2,
   Gamepad2,
   GitBranch,
   Globe,
+  HardDrive,
   Kanban,
   Receipt,
   ScanLine,
@@ -16,6 +18,8 @@ import { CV_DATA } from '../data/portfolioData.js';
 
 export const APP_ICONS = {
   'trending-up': TrendingUp,
+  'file-text': FileText,
+  'hard-drive': HardDrive,
   coins: Coins,
   globe: Globe,
   cpu: Cpu,

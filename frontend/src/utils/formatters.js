@@ -12,6 +12,7 @@ const LANGUAGE_COLORS = {
   CSS: '#563d7c',
   Go: '#00ADD8',
   PHP: '#4F5D95',
+  PowerShell: '#012456',
 };
 
 export function getLanguageColor(language) {
