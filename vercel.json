@@ -36,7 +36,7 @@
       "source": "/api/portfolio",
       "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "Cache-Control", "value": "s-maxage=300, stale-while-revalidate=600" }
+        { "key": "Cache-Control", "value": "s-maxage=30, stale-while-revalidate=60" }
       ]
     }
   ],

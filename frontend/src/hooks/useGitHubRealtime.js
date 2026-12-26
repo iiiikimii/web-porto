@@ -34,6 +34,9 @@ export function computeLanguages(repos) {
 
 function enrichFallbackRepo(repo) {
   const meta = FALLBACK_FEATURED_META[repo.name];
+  const isProfileReadme = repo.name.toLowerCase() === CV_DATA.githubUsername.toLowerCase();
+  const liveUrl =
+    meta?.liveUrl || (meta?.disableHomepage ? null : normalizeUrl(repo.homepage)) || null;
   return {
     id: repo.id,
     name: repo.name,
@@ -41,9 +44,9 @@ function enrichFallbackRepo(repo) {
     title: meta?.title || repo.name.replace(/[_-]+/g, ' '),
     category: meta?.category || (repo.language ? `${repo.language} Project` : 'Repository'),
     accent: meta?.accent || '#818cf8',
-    featured: Boolean(meta?.featured),
+    featured: Boolean(meta?.featured) || (!isProfileReadme && Boolean(liveUrl) && !repo.fork),
     icon: meta?.icon || 'folder-git-2',
-    isProfileReadme: repo.name.toLowerCase() === CV_DATA.githubUsername.toLowerCase(),
+    isProfileReadme,
     description: meta?.description || repo.description || 'Open-source repository on GitHub.',
     summary: meta?.summary || repo.description || null,
     highlights: meta?.highlights || [],
@@ -53,7 +56,7 @@ function enrichFallbackRepo(repo) {
     stars: repo.stargazers_count ?? 0,
     forks: repo.forks_count ?? 0,
     htmlUrl: repo.html_url,
-    liveUrl: meta?.liveUrl || (meta?.disableHomepage ? null : normalizeUrl(repo.homepage)) || null,
+    liveUrl,
     altLiveUrl: meta?.altLiveUrl || null,
     updatedAt: repo.updated_at,
     pushedAt: repo.pushed_at,
@@ -291,18 +294,28 @@ export function useGitHubRealtime() {
         setConnectionMode('live-vercel');
         fallbackPoll = setInterval(() => {
           loadPortfolio().catch(() => {});
-        }, 300000);
+        }, 45000);
       } else {
         fallbackPoll = setInterval(() => {
           fetchDirectFromGitHub()
             .then(() => setConnectionMode('static-github'))
             .catch(() => {});
-        }, 120000);
+        }, 60000);
       }
     })();
 
+    let lastFocusSync = Date.now();
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastFocusSync > 15000) {
+        lastFocusSync = Date.now();
+        loadPortfolio().catch(() => {});
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
     return () => {
       cancelled = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       clearTimeout(sseWatchdog);
       eventSource?.close();
       if (fallbackPoll) clearInterval(fallbackPoll);
