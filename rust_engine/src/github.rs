@@ -401,7 +401,7 @@ impl GitHubClient {
             title,
             category,
             accent: meta.map(|m| m.accent).unwrap_or("#818cf8").to_string(),
-            featured: meta.is_some(),
+            featured: meta.is_some() || (!is_profile_readme && live_url.is_some() && !repo.fork),
             is_profile_readme,
             description,
             summary,
